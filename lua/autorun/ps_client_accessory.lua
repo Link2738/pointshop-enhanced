@@ -8,7 +8,7 @@ if CLIENT then
 
     function PS_SendAccessoryCustomization(itemID, mods)
         net.Start("PS_AccessoryCustomization_Update")
-            net.WriteString(tostring(itemID))
+            PS_WriteItemID(tostring(itemID))
             net.WriteTable(mods)
         net.SendToServer()
     end
@@ -32,7 +32,12 @@ if CLIENT then
         for _, mdl in pairs(PS.ClientsideModels[ply]) do
             if IsValid(mdl) and mdl.GetModel and modelPath and mdl:GetModel() == modelPath then
                 mdl.PS_Modifications = mods
-                if mods.scale then mdl:SetModelScale(mods.scale, 0) end
+                -- Finite only. Everything else this applies goes through a guarded path
+                -- (ModifyClientsideModel, PS:ApplyColorToModel); this scale did not.
+                local scale = tonumber(mods.scale)
+                if scale and scale == scale and scale ~= math.huge and scale ~= -math.huge then
+                    mdl:SetModelScale(scale, 0)
+                end
                 if mods.color and PS.ApplyColorToModel then
                     PS:ApplyColorToModel(mdl, mods.color, useColor2)
                 end
@@ -42,7 +47,7 @@ if CLIENT then
 
     net.Receive("PS_AccessoryCustomization_Update", function()
         local ply    = net.ReadEntity()
-        local itemID = net.ReadString()
+        local itemID = PS_ReadItemID()
         local mods   = net.ReadTable()
 
         StoreMods(ply, itemID, mods)
@@ -62,7 +67,7 @@ if CLIENT then
         local count = net.ReadUInt(8)
 
         for _ = 1, count do
-            local itemID = net.ReadString()
+            local itemID = PS_ReadItemID()
             local mods   = PS_ReadModifiers()
 
             -- Read before the validity check, always: the fields are positional, so skipping

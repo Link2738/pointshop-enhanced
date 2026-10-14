@@ -23,7 +23,13 @@ function BASE:ApplyModelSettings(ply, modifications)
             ply:SetBodygroup(tonumber(k) or k, tonumber(v) or v)
         end
     end
-    if modifications and modifications.playercolor then
+    if PS.GamemodeOwnsPlayerColor and PS:GamemodeOwnsPlayerColor() then
+        -- The gamemode paints the colour, and needs telling which channel this model renders
+        -- on EVERY model change -- whether or not the player ever picked a colour for it. The
+        -- branch below only runs when they did, which would leave the gamemode painting the
+        -- previous model's channel. No colour is passed; it is not ours to give.
+        PS:ApplyColorToPlayer(ply, nil, self.UseColor2Proxy)
+    elseif modifications and modifications.playercolor then
         -- Both colour channels are written by PS:ApplyColorToPlayer (sh_init.lua) — the
         -- active one to this colour, the other reset to neutral. The two-branch version
         -- that used to live here was one of six copies of that rule.

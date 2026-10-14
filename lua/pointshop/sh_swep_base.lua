@@ -23,6 +23,8 @@ end
 
 local BASE = {}
 
+BASE.UseColor2Proxy = false
+
 -- Give the weapon when the player equips the item or spawns with it equipped.
 function BASE:OnEquip(ply, modifications)
     if not SERVER then return end

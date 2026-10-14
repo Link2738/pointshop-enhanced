@@ -17,15 +17,21 @@ end
 
 local BASE = {}
 
+BASE.UseColor2Proxy = false
+
 function BASE:OnEquip(ply, modifications)
     if not SERVER then return end
     if not IsValid(ply) then return end
 
     SafeRemoveEntity(ply.PS_Trail)
 
+    -- Rebuilt as a Color rather than used as handed: saved settings come back from the
+    -- customization table through JSON, which turns a Color into a plain table.
     local color = Color(255, 255, 255, 255)
-    if modifications and modifications.color then
-        color = modifications.color
+    local c = modifications and modifications.color
+    if istable(c) then
+        color = Color(tonumber(c.r or c[1]) or 255, tonumber(c.g or c[2]) or 255,
+            tonumber(c.b or c[3]) or 255, tonumber(c.a or c[4]) or 255)
     end
 
     ply.PS_Trail = util.SpriteTrail(

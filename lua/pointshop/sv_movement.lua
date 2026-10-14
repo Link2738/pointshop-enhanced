@@ -143,7 +143,7 @@ local function SendTo(ply)
 	net.Start("PS_Movement_Sync")
 		net.WriteUInt(table.Count(FIELDS), 8)
 		for k, v in pairs(current) do
-			net.WriteString(k)
+			net.WriteUInt(PS_MOVEKEY[k] or 0, 2)
 			net.WriteFloat(v)
 		end
 	net.Send(ply)
@@ -158,12 +158,13 @@ end)
 net.Receive("PS_Movement_Set", function(_, ply)
 	if not IsValid(ply) then return end
 	if not PS_IsItemDefaultOwner or not PS_IsItemDefaultOwner(ply) then
-		COREFW:Dbg("MOVE", "Rejected movement change from non-owner " .. ply:Nick())
+		PS.Dbg("MOVE", "Rejected movement change from non-owner " .. ply:Nick())
 		return
 	end
 
-	local key = net.ReadString()
+	local key = PS_MOVEKEY_REV[net.ReadUInt(2)]
 	local val = net.ReadFloat()
+	if not key then return end
 	local f = FIELDS[key]
 	if not f then return end
 
@@ -174,7 +175,7 @@ net.Receive("PS_Movement_Set", function(_, ply)
 	Save()
 	PS.Movement.Apply()
 
-	COREFW:Dbg("MOVE", ply:Nick() .. " set " .. key .. " = " .. current[key])
+	PS.Dbg("MOVE", ply:Nick() .. " set " .. key .. " = " .. current[key])
 
 	-- Everyone gets the new values, not just the owner: a spectating admin with the panel
 	-- open should see it move, and it costs one small message per change.

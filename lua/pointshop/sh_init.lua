@@ -13,6 +13,7 @@ PS.ClientsideModels = {}
 include("sh_config.lua")
 include("sh_player_extension.lua")
 include("sh_item_delta.lua")   -- PS_WriteModifiers / PS_ReadModifiers, used by the item delta protocol
+include("sh_net_strings.lua")  -- integer ID registries, enum tables, item index builder
 
 -- ============================================================================
 -- DEBUG LOG DUMP
@@ -220,9 +221,9 @@ function PS:ValidateItems(items)
 		if not self.Items[item_id] then
 			items[item_id] = nil
 		elseif type(item) == 'table' and type(item.Modifiers) == 'table' then
-			-- Upgrade legacy modifier shapes on load. This covers the data provider
-			-- (pdata/flatfile/mysql), which stores its own copy of Modifiers separately
-			-- from the ps_customization table.
+			-- Upgrade legacy modifier shapes on load. Inventories saved before the
+			-- ps_customization table became the only store still carry Modifiers; they are
+			-- moved into it by Player:PS_LoadModifiers, in the upgraded shape.
 			PS_NormalizeMods(item.Modifiers)
 		end
 	end
@@ -350,18 +351,28 @@ local VECTOR_NEUTRAL = Vector(1, 1, 1)
 -- .r on one would come back nil and silently default the channel to 255.
 -- Exposed as PS:ReadColorRGB below, because callers that store or network a colour need
 -- the same normalisation and should not each re-derive it.
+-- A finite number or nil. NaN survives both math.floor and math.Clamp, so a colour channel
+-- that arrived as NaN came out of this reader as NaN and went straight into SetColor and
+-- SetPlayerColor. This covers player colours; accessory colours have the same guard in
+-- CopyColor (cl_player_extension.lua).
+local function FiniteOrNil(v)
+	local n = tonumber(v)
+	if not n or n ~= n or n == math.huge or n == -math.huge then return nil end
+	return n
+end
+
 local function ReadRGB(color)
 	if not color then return 255, 255, 255 end
 
 	if type(color) == "Vector" or color.x ~= nil then
-		return math.Clamp(math.floor((tonumber(color.x) or 1) * 255), 0, 255),
-		       math.Clamp(math.floor((tonumber(color.y) or 1) * 255), 0, 255),
-		       math.Clamp(math.floor((tonumber(color.z) or 1) * 255), 0, 255)
+		return math.Clamp(math.floor((FiniteOrNil(color.x) or 1) * 255), 0, 255),
+		       math.Clamp(math.floor((FiniteOrNil(color.y) or 1) * 255), 0, 255),
+		       math.Clamp(math.floor((FiniteOrNil(color.z) or 1) * 255), 0, 255)
 	end
 
-	return math.Clamp(tonumber(color.r or color[1]) or 255, 0, 255),
-	       math.Clamp(tonumber(color.g or color[2]) or 255, 0, 255),
-	       math.Clamp(tonumber(color.b or color[3]) or 255, 0, 255)
+	return math.Clamp(FiniteOrNil(color.r or color[1]) or 255, 0, 255),
+	       math.Clamp(FiniteOrNil(color.g or color[2]) or 255, 0, 255),
+	       math.Clamp(FiniteOrNil(color.b or color[3]) or 255, 0, 255)
 end
 
 function PS:ReadColorRGB(color)
@@ -411,6 +422,14 @@ end
 function PS:ApplyColorToPlayer(ply, color, useColor2)
 	if not IsValid(ply) or not ply.SetColor then return end
 
+	-- A gamemode that owns player colour (see PS:GamemodeOwnsPlayerColor) is told which
+	-- channel the model renders and paints its own. Players only: a preview model in the
+	-- customization UI is still coloured by the shop.
+	if ply:IsPlayer() and self.GamemodeOwnsPlayerColor and self:GamemodeOwnsPlayerColor() then
+		hook.Run("PS_GamemodePlayerColor", ply, useColor2 and true or false)
+		return
+	end
+
 	local r, g, b = ReadRGB(color)
 
 	if useColor2 then
@@ -440,13 +459,20 @@ function PS:Initialize()
 	self:LoadGamemodeProfile()
 
 	self:LoadItems()
+	self:BuildItemIndex()
 end
 
 -- Loading
 
-function PS:LoadItems()	
+function PS:LoadItems()
 	local _, dirs = file.Find('pointshop/items/*', 'LUA')
 	local emptyfunc = function() end
+
+	-- Item ID -> the file that registered it, for this load only. An ID is the filename, so
+	-- two files with the same name in different folders or addons collide. Tracked per load
+	-- rather than read off PS.Items, which survives a Lua refresh and would report every item
+	-- as a duplicate of itself.
+	local loadedFrom = {}
 
 	for _, category in pairs(dirs) do
 		-- The gamemode profile can disable a whole folder. Skipped here rather than filtered
@@ -527,6 +553,7 @@ function PS:LoadItems()
 					-- model and material are missing but there's no way around it, there's a check below anyway
 					
 					ITEM.AdminOnly = false
+					ITEM.Hidden = false
 					ITEM.AllowedUserGroups = {} -- this will fail the #ITEM.AllowedUserGroups test and continue
 					ITEM.SingleUse = false
 					ITEM.NoPreview = false
@@ -561,8 +588,38 @@ function PS:LoadItems()
 						continue
 					end
 					
+					-- Colour path. Pinned here rather than inferred at each call site.
+					--
+					-- The two paths clear each other: ApplyModelSettings sets one and
+					-- explicitly resets the other, to stop a previously equipped model's
+					-- colour bleeding through. That means "undeclared" is not a neutral
+					-- state — whichever branch ends up running wipes the other channel.
+					--
+					-- Defaults to render modulation (SetColor). $color2 proxy support is
+					-- inconsistent across addon models while modulation works on all of
+					-- them, so it is the path that degrades gracefully on an unknown
+					-- model. The colour defaults to neutral white, which under modulation
+					-- means untinted — the model's own appearance, not a colour nobody
+					-- picked.
+					--
+					-- Silent. Leaving the flag out is normal -- most trails do -- and the
+					-- default handles it, so it is not worth a line at boot per item.
 					if ITEM.UseColor2Proxy == nil then
 						ITEM.UseColor2Proxy = false
+
+						-- The neutral colour is only seeded for the types that key off
+						-- `color` — accessories and trails. Playermodels key off
+						-- `playercolor`, and seeding that is exactly the destructive case
+						-- PS_GetCustomization's fallback was fixed for: a player's colour
+						-- exists independently of the item, so inventing one repaints them.
+						-- For a playermodel the flag alone is the fix; the colour is left
+						-- to whatever they already have.
+						if ITEM.TYPE ~= "playermodel" then
+							ITEM.DefaultModifications = ITEM.DefaultModifications or {}
+							if ITEM.DefaultModifications.color == nil then
+								ITEM.DefaultModifications.color = Color(255, 255, 255, 255)
+							end
+						end
 					end
 
 					-- precache
@@ -570,40 +627,35 @@ function PS:LoadItems()
 					if ITEM.Model then
 						util.PrecacheModel(ITEM.Model)
 					end
-					
-					-- item hooks
-					local item = ITEM
-					
-				-- Functions that are NOT engine hooks — skip registering these
-				local non_hooks = {
-					OnEquip = true, OnHolster = true, OnBuy = true, OnSell = true,
-					OnModify = true, Modify = true, ModifyClientsideModel = true,
-					SanitizeTable = true, CanPlayerBuy = true, CanPlayerSell = true,
-					CanPlayerEquip = true, CanPlayerHolster = true,
-					ApplyModelSettings = true, ApplyAccessorySettings = true,
-					OnSpawn = true, OnRemove = true,
-				}
-				
-				for prop, val in pairs(item) do
-					if type(val) == "function" and not non_hooks[prop] then
-						-- Keyed on ID, not Name: IDs are unique (they're the filename), display
-					-- names are not. Two items sharing a name silently overwrote each
-					-- other's hooks, so only the last one loaded actually ran.
-					hook.Add(prop, 'PS_Item_' .. item.ID .. '_' .. prop, function(...)
-							for _, ply in pairs(player.GetAll()) do
-								if ply:PS_HasItemEquipped(item.ID) then
-									local data = ply.PS_Items[item.ID]
-									if data then
-										item[prop](item, ply, data.Modifiers, ...)
-									end
-								end
-							end
-						end)
+
+					-- No hooks are registered per item. Items are data; their behaviour lives
+					-- once in the shared bases (sh_accessory_base, sh_playermodel_base,
+					-- sh_swep_base, sh_trail_base) and is called on events -- equip, holster,
+					-- spawn -- not polled.
+					--
+					-- This loop used to be PointShop 1's: every function on an item not on an
+					-- exclusion list became a global hook of the same name, once PER ITEM, each
+					-- one looping over every player. Because items copy their base's functions
+					-- in, one shared function became one hook per item -- the accessory base's
+					-- empty Move turned into a Move hook per accessory, run every tick for every
+					-- player. No item on this server used the feature on purpose.
+					--
+					-- If a base ever needs an engine hook, the base registers it ONCE and visits
+					-- only the players with one of its items equipped.
+
+					-- Duplicate IDs are logged, not refused. The later file still replaces the
+					-- earlier one, as it always has, and both share one row of saved data per
+					-- player. A real fix (namespacing IDs) changes every stored key, so for now
+					-- this only makes the collision visible.
+					if loadedFrom[ITEM.ID] then
+						ErrorNoHalt(string.format(
+							"[POINTSHOP] Duplicate item ID '%s': %s replaces %s. They share saved data.\n",
+							ITEM.ID, ITEM.__luaFile, loadedFrom[ITEM.ID]))
 					end
-				end
-					
+					loadedFrom[ITEM.ID] = ITEM.__luaFile
+
 					self.Items[ITEM.ID] = ITEM
-					
+
 					ITEM = nil
 				end
 			end

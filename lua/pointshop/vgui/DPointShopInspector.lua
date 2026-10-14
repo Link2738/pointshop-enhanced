@@ -260,8 +260,10 @@ function PANEL:BuildControls()
 		CreateStyledConfirmation("Buy Item", "Are you sure you want to buy " .. item.Name .. "?", function()
 			if self.StagedItemID then
 				PS_PendingCustomizationData = PS_PendingCustomizationData or {}
+				if table.Count(PS_PendingCustomizationData) > 32 then
+					PS_PendingCustomizationData = {}
+				end
 				PS_PendingCustomizationData[(item.TYPE or "accessory") .. "_" .. item.ID] = self.StagedMods
-				self.State.purchased = true
 			end
 			LocalPlayer():PS_BuyItem(item.ID)
 			self:Close()
@@ -450,8 +452,9 @@ function PANEL:ApplyPreview()
 end
 
 function PANEL:RestorePlayerAppearance()
+	self._restored = true
 	local ply = LocalPlayer()
-	
+
 	-- Remove preview model if exists
 	if IsValid(self.PreviewModel) then
 		self.PreviewModel:Remove()
@@ -464,9 +467,7 @@ function PANEL:RestorePlayerAppearance()
 		self.PreviewAccessoryID = nil
 	end
 
-	-- Clear the staged preview mods unless they were just purchased (the
-	-- server's equip broadcast will overwrite the entry in that case)
-	if self.StagedItemID and not self.State.purchased then
+	if self.StagedItemID then
 		if PS_AccessoryCustomizations and PS_AccessoryCustomizations[ply] then
 			PS_AccessoryCustomizations[ply][self.StagedItemID] = nil
 		end
@@ -516,12 +517,10 @@ function PANEL:Close()
 end
 
 function PANEL:OnRemove()
-	-- Cleanup when panel is removed
-	if IsValid(self.PreviewModel) then
-		self.PreviewModel:Remove()
-		self.PreviewModel = nil
+	if not self._restored then
+		self:RestorePlayerAppearance()
 	end
-	
+
 	hook.Remove("PostDrawOpaqueRenderables", "DPointShopInspector_DrawPreview")
 	hook.Remove("PrePlayerDraw", "DPointShopInspector_HidePlayer")
 	if self.Camera then self.Camera:Stop() end

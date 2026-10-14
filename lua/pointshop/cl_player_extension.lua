@@ -27,7 +27,7 @@ function Player:PS_BuyItem(item_id)
 	local pending = PS_PendingCustomizationData and PS_PendingCustomizationData[pendingKey]
 
 	net.Start('PS_BuyItem')
-		net.WriteString(item_id)
+		PS_WriteItemID(item_id)
 		net.WriteBool(pending ~= nil)
 		if pending then net.WriteTable(pending) end
 	net.SendToServer()
@@ -39,7 +39,7 @@ function Player:PS_SellItem(item_id)
 	if not self:PS_HasItem(item_id) then return false end
 	
 	net.Start('PS_SellItem')
-		net.WriteString(item_id)
+		PS_WriteItemID(item_id)
 	net.SendToServer()
 end
 
@@ -47,7 +47,7 @@ function Player:PS_EquipItem(item_id)
 	if not self:PS_HasItem(item_id) then return false end
 	
 	net.Start('PS_EquipItem')
-		net.WriteString(item_id)
+		PS_WriteItemID(item_id)
 	net.SendToServer()
 end
 
@@ -55,7 +55,7 @@ function Player:PS_HolsterItem(item_id)
 	if not self:PS_HasItem(item_id) then return false end
 
 	net.Start('PS_HolsterItem')
-		net.WriteString(item_id)
+		PS_WriteItemID(item_id)
 	net.SendToServer()
 end
 
@@ -81,11 +81,19 @@ end
 -- closure over GetPlayerColor. The old version replaced the method on every call, so
 -- each apply allocated a fresh closure that permanently shadowed the real method and
 -- kept its captured colour alive.
+-- One channel: a finite number clamped to 0-255, or the fallback. NaN and inf were passed
+-- through untouched and went straight into SetColor / SetColor2 for every accessory colour.
+local function Channel(v, fallback)
+	local n = tonumber(v)
+	if not n or n ~= n or n == math.huge or n == -math.huge then return fallback end
+	return math.Clamp(n, 0, 255)
+end
+
 local function CopyColor(c)
 	if not c then return Color(255, 255, 255, 255) end
-	local a = c.a or 255
+	local a = Channel(c.a or c[4], 255)
 	if a == 0 then a = 255 end
-	return Color(c.r or 255, c.g or 255, c.b or 255, a)
+	return Color(Channel(c.r or c[1], 255), Channel(c.g or c[2], 255), Channel(c.b or c[3], 255), a)
 end
 
 -- REMOVED: InstallColorCache, which shadowed SetColor per model so PostPlayerDraw could

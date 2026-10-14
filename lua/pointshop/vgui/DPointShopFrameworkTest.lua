@@ -136,8 +136,9 @@ end
 
 vgui.Register('DPointShopFrameworkTest', PANEL, 'DFrame')
 
--- Command to easily open it
-concommand.Add("ps_framework_test", function()
-	if IsValid(_PS_TEST_PANEL) then _PS_TEST_PANEL:Remove() end
-	_PS_TEST_PANEL = vgui.Create("DPointShopFrameworkTest")
-end)
+if PS and PS.Config and PS.Config.Debug then
+	concommand.Add("ps_framework_test", function()
+		if IsValid(_PS_TEST_PANEL) then _PS_TEST_PANEL:Remove() end
+		_PS_TEST_PANEL = vgui.Create("DPointShopFrameworkTest")
+	end)
+end

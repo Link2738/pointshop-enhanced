@@ -89,7 +89,8 @@ if SERVER then
     net.Receive("PS_RemovalQueue_Mark", function(len, ply)
         if not PS_IsRemovalQueueAdmin(ply) then return end
 
-        local itemID = net.ReadString()
+        local itemID = PS_ReadItemID()
+        if not itemID then return end
         local unmark = net.ReadBool()
 
         if unmark then
@@ -131,7 +132,7 @@ if CLIENT then
 
     function PS_MarkItemForRemoval(itemID, unmark)
         net.Start("PS_RemovalQueue_Mark")
-            net.WriteString(itemID)
+            PS_WriteItemID(itemID)
             net.WriteBool(unmark or false)
         net.SendToServer()
     end

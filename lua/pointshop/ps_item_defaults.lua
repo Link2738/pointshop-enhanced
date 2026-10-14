@@ -238,11 +238,11 @@ if SERVER then
         if CurTime() - ply._PS_LastDefaultSet < 0.25 then return end
         ply._PS_LastDefaultSet = CurTime()
 
-        local itemID = net.ReadString()
+        local itemID = PS_ReadItemID()
         local mods   = net.ReadTable()
         local clear  = net.ReadBool()
 
-        if not itemID or itemID == "" then return end
+        if not itemID then return end
 
         if clear then
             PS_ItemDefaultOverrides[itemID] = nil

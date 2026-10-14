@@ -110,6 +110,27 @@ function PS:IsCategoryEnabled(folder)
 	return p.categories[folder] ~= false
 end
 
+-- Does the gamemode own player colour, rather than the shop?
+--
+-- Only an explicit playerColor = "gamemode" says yes. A missing profile, or one that does not
+-- mention it, leaves colour with the shop exactly as before. When it is yes,
+-- PS:ApplyColorToPlayer colours nothing and fires PS_GamemodePlayerColor instead.
+function PS:GamemodeOwnsPlayerColor()
+	local p = self.GamemodeProfile
+	return p ~= nil and p.playerColor == "gamemode"
+end
+
+-- Should the playermodel customization panel show its colour picker?
+--
+-- Only an explicit showPlayerColor = false hides it. A missing profile, or one that does not
+-- mention it, shows it as before. Separate from playerColor on purpose: whether the shop
+-- paints players and whether the menu offers a colour are two decisions, even if the one
+-- gamemode that sets either sets both.
+function PS:ShowsPlayerColorPicker()
+	local p = self.GamemodeProfile
+	return not p or p.showPlayerColor ~= false
+end
+
 -- The team list this category should gate on, or nil for "whatever the category says".
 function PS:CategoryTeamOverride(folder)
 	local p = self.GamemodeProfile

@@ -407,14 +407,14 @@ function PANEL:_BuildItemsWindow(ply, owned)
 			if ownedNow[itemID] then
 				net.Start('PS_TakeItem')
 					net.WriteEntity(ply)
-					net.WriteString(itemID)
+					PS_WriteItemID(itemID)
 				net.SendToServer()
 				ownedNow[itemID] = nil
 				AdminPatchSummary(ply, function(e) e.items = math.max(0, e.items - 1) end)
 			else
 				net.Start('PS_GiveItem')
 					net.WriteEntity(ply)
-					net.WriteString(itemID)
+					PS_WriteItemID(itemID)
 				net.SendToServer()
 				ownedNow[itemID] = {}
 				AdminPatchSummary(ply, function(e) e.items = e.items + 1 end)

@@ -38,9 +38,9 @@
 
 	WHERE THE MODIFIERS COME FROM
 
-	The customization store, always -- the same source an equip reads. There are two places a
-	modifier can live, the store and PS_Items[id].Modifiers, and the item row goes stale: for a
-	playermodel it is written only by the modify path. Reading the row is what made taking a
+	The customization store, always -- the same source an equip reads. It is the only saved copy
+	of an item's modifiers; PS_Items[id].Modifiers is an in-memory mirror of it. Before that was
+	true the inventory kept its own copy, which went stale, and reading it is what made taking a
 	loadout off restore a character with no colour and skin 0.
 
 	THE OVERLAY
@@ -107,7 +107,7 @@ function PS:AppearanceSet(ply)
 			local ITEM = PS.Items[entry.id]
 			if ITEM then
 				if PS.IsPlayermodelItem(ITEM) then
-					if not model then model = entry end
+					if not model and PS:CanEquipForTeam(ply, ITEM) then model = entry end
 				else
 					accessories[#accessories + 1] = entry
 				end
@@ -201,7 +201,7 @@ local function Sync(ply, accessories)
 
 		for i = 1, n do
 			local entry = accessories[i]
-			net.WriteString(entry.id)
+			PS_WriteItemID(entry.id)
 			PS_WriteModifiers(entry.mods)
 		end
 	net.Broadcast()

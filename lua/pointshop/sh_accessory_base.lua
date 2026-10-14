@@ -32,7 +32,7 @@ if CLIENT then
             return
         end
         net.Start("PS_AccessoryCustomization_Update")
-            net.WriteString(tostring(itemID))
+            PS_WriteItemID(tostring(itemID))
             net.WriteTable(mods)
         net.SendToServer()
     end
@@ -103,11 +103,22 @@ end
 function BASE:OnHolster(ply)
 end
 
+-- A finite number, or `default`. The second line of defence behind the server's sanitizer:
+-- this is where customization values actually reach the engine, on every client, every frame
+-- an accessory is drawn. A NaN or inf that got past the sanitizer -- a row saved before it
+-- checked, or a path that skips it -- falls back to the neutral value instead of reaching
+-- SetModelScale or the position maths.
+local function Safe(v, default)
+    local n = tonumber(v)
+    if not n or n ~= n or n == math.huge or n == -math.huge then return default end
+    return n
+end
+
 function BASE:ModifyClientsideModel(ply, model, pos, ang, modifications)
     if not modifications and PS_GetCustomization then
         modifications = PS_GetCustomization(ply, self.ID)
     end
-    local scale = modifications and modifications.scale or 1
+    local scale = Safe(modifications and modifications.scale, 1)
     model:SetModelScale(scale, 0)
 
     -- Apply offset and angle modifications if present
@@ -119,11 +130,11 @@ function BASE:ModifyClientsideModel(ply, model, pos, ang, modifications)
         local ox, oy, oz = 0, 0, 0
         if off then
             if type(off) == "table" then
-                ox = off[1] or 0
-                oy = off[2] or 0
-                oz = off[3] or 0
+                ox = Safe(off[1], 0)
+                oy = Safe(off[2], 0)
+                oz = Safe(off[3], 0)
             elseif isvector(off) then
-                ox, oy, oz = off.x or 0, off.y or 0, off.z or 0
+                ox, oy, oz = Safe(off.x, 0), Safe(off.y, 0), Safe(off.z, 0)
             end
         end
 
@@ -133,11 +144,11 @@ function BASE:ModifyClientsideModel(ply, model, pos, ang, modifications)
         if modifications.ang then
             local aang = modifications.ang
             if type(aang) == "table" then
-                ap = aang[1] or 0
-                ay = aang[2] or 0
-                ar = aang[3] or 0
+                ap = Safe(aang[1], 0)
+                ay = Safe(aang[2], 0)
+                ar = Safe(aang[3], 0)
             elseif isangle(aang) then
-                ap, ay, ar = aang.p or 0, aang.y or 0, aang.r or 0
+                ap, ay, ar = Safe(aang.p, 0), Safe(aang.y, 0), Safe(aang.r, 0)
             end
         end
 
@@ -153,10 +164,10 @@ function BASE:ModifyClientsideModel(ply, model, pos, ang, modifications)
         -- Apply color from modifications using PS:ApplyColorToModel
         if CLIENT and modifications.color then
             local col = modifications.color
-            local r = col.r or col[1] or 255
-            local g = col.g or col[2] or 255
-            local b = col.b or col[3] or 255
-            local a = col.a or col[4] or 255
+            local r = Safe(col.r or col[1], 255)
+            local g = Safe(col.g or col[2], 255)
+            local b = Safe(col.b or col[3], 255)
+            local a = Safe(col.a or col[4], 255)
             local useColor2 = self.UseColor2Proxy or false
             PS:ApplyColorToModel(model, Color(r, g, b, a), useColor2)
         end
@@ -182,8 +193,6 @@ function BASE:OnModify(ply, modifications)
         if IsValid(ply) then self:ApplyAccessorySettings(ply, modifications) end
     end
 end
-
-function BASE:Move(pl, modifications, ply, data) end
 
 if CLIENT then
     -- Refresh the clientsided model for this accessory on the given player by

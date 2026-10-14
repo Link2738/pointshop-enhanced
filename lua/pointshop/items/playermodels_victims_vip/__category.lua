@@ -3,9 +3,23 @@ CATEGORY.Icon = 'star'
 CATEGORY.Order = 12
 CATEGORY.AllowedTeams = { 1 }  -- TEAM_VICTIMS
 
--- CanPlayerSee is not defined here any more.
---
--- It was an exact copy of the same team check in three category files, and none of them
--- knew about the gamemode profile -- so a gamemode that turns team gating off could equip
--- an item from a category the menu still refused to show. The shared default in
--- sh_init.lua does this now and honours the profile.
+-- Team gating defers to the profile-aware default in sh_init.lua.
+-- VIP gating is category-specific and stays here.
+function CATEGORY:CanPlayerSee(ply)
+	if PS and PS.UsesTeamGating and PS:UsesTeamGating() then
+		if self.AllowedTeams and #self.AllowedTeams > 0 then
+			local validTeam = false
+			for _, tid in ipairs(self.AllowedTeams) do
+				if IsValid(ply) and ply:Team() == tid then
+					validTeam = true
+					break
+				end
+			end
+			if not validTeam then return false end
+		end
+	end
+	if PS and PS.Config and PS.Config.IsVIP then
+		return PS.Config.IsVIP(ply)
+	end
+	return false
+end

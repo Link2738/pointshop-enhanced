@@ -272,7 +272,8 @@ net.Receive("PS_Loadout_Result", function()
 	-- charming once and grating by the tenth round.
 	if blocked then
 		notification.AddLegacy("You cannot use that loadout right now.", NOTIFY_ERROR, 4)
-
+		L.Active = nil
+		L.Save()
 	elseif istable(refused) and #refused > 0 then
 		notification.AddLegacy("Some items could not be equipped right now.", NOTIFY_HINT, 4)
 	end

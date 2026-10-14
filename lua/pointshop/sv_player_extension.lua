@@ -4,6 +4,26 @@ PS_ITEM_MODIFY = 3
 
 local Player = FindMetaTable('Player')
 
+-- Runs one of an item's own hooks -- OnEquip, OnHolster, OnSpawn -- without letting an error
+-- in it take the caller down. Returns whether it succeeded.
+--
+-- OnBuy and OnSell were already wrapped; equip, holster, spawn, death and team change were
+-- not. A throwing OnEquip left the item marked equipped in memory but never saved or synced,
+-- and in the spawn and death loops one broken item stopped every item after it.
+--
+-- The error is logged with the item and the hook, so the broken file is easy to find.
+function PS:RunItemHook(ITEM, name, ply, ...)
+	local fn = ITEM and ITEM[name]
+	if type(fn) ~= "function" then return true end
+
+	local ok, err = pcall(fn, ITEM, ply, ...)
+	if not ok then
+		ErrorNoHalt(string.format("[PointShop] %s failed for item '%s' on %s: %s\n",
+			name, tostring(ITEM.ID), IsValid(ply) and ply:Nick() or "?", tostring(err)))
+	end
+	return ok
+end
+
 -- ============================================================================
 -- PLAYERMODEL RESOLUTION
 --
@@ -19,22 +39,18 @@ local Player = FindMetaTable('Player')
 -- team-change path said why, and closing either cover would have opened it.
 -- ============================================================================
 
--- Fills in saved customization for an item whose modifiers are empty.
+-- The modifiers to hand an item hook: the player's own, or the item's defaults when they have
+-- none.
 --
 -- Only for the item hooks that still take a modifiers argument -- weapons, powerups, trails.
--- Appearance items get theirs from PS:GetItemModifiers, which reads the same store without
--- writing the row back.
+-- Appearance items get theirs from PS:GetItemModifiers. Nothing is written: the player's own
+-- are already on the inventory entry, and defaults are not theirs to save.
 local function LoadModifiers(ply, item_id, item)
 	if item.Modifiers and next(item.Modifiers) ~= nil then return item.Modifiers end
 	if not PS_GetCustomization then return item.Modifiers end
 
 	local saved = PS_GetCustomization(ply, item_id)
 	if not (saved and type(saved) == "table" and next(saved) ~= nil) then return item.Modifiers end
-
-	ply.PS_Items[item_id].Modifiers = saved
-	if PS and PS.SavePlayerItem then
-		pcall(function() PS:SavePlayerItem(ply, item_id, ply.PS_Items[item_id]) end)
-	end
 
 	return saved
 end
@@ -77,11 +93,8 @@ function Player:PS_PlayerSpawn()
 			-- shrinks the player, a trail attaches itself.
 			if ITEM and item.Equipped and not PS.IsLoadoutItem(ITEM) then
 				local mods = LoadModifiers(self, item_id, item)
-				if ITEM.OnSpawn then
-					ITEM:OnSpawn(self, mods)
-				else
-					ITEM:OnEquip(self, mods)
-				end
+				-- Guarded: one broken item must not stop the rest of the loop.
+				PS:RunItemHook(ITEM, ITEM.OnSpawn and "OnSpawn" or "OnEquip", self, mods)
 			end
 		end
 
@@ -103,7 +116,7 @@ function Player:PS_PlayerDeath()
 			-- to be undone, but an appearance item has nothing to do on death -- the corpse
 			-- is not wearing anything the shop put there, and the respawn re-applies.
 			if ITEM and not PS.IsLoadoutItem(ITEM) then
-				ITEM:OnHolster(self, item.Modifiers)
+				PS:RunItemHook(ITEM, "OnHolster", self, item.Modifiers)
 			end
 		end
 	end
@@ -123,27 +136,27 @@ function Player:PS_PlayerInitialSpawn()
 		if PS.Config.ShopKey ~= '' then
 			timer.Simple(5, function() -- Give them time to load up
 				if !IsValid(self) then return end
-				self:PS_Notify('Press ' .. PS.Config.ShopKey .. ' to open PointShop!')
+				self:PS_NotifyMsg("notify.open_key", PS.Config.ShopKey)
 			end)
 		end
 
 		if PS.Config.ShopCommand ~= '' then
 			timer.Simple(5, function() -- Give them time to load up
 				if !IsValid(self) then return end
-				self:PS_Notify('Type ' .. PS.Config.ShopCommand .. ' in console to open PointShop!')
+				self:PS_NotifyMsg("notify.open_command", PS.Config.ShopCommand)
 			end)
 		end
 
 		if PS.Config.ShopChatCommand ~= '' then
 			timer.Simple(5, function() -- Give them time to load up
 				if !IsValid(self) then return end
-				self:PS_Notify('Type ' .. PS.Config.ShopChatCommand .. ' in chat to open PointShop!')
+				self:PS_NotifyMsg("notify.open_chat", PS.Config.ShopChatCommand)
 			end)
 		end
 
 		timer.Simple(10, function() -- Give them time to load up
 			if !IsValid(self) then return end
-			self:PS_Notify('You have ' .. self:PS_GetPoints() .. ' ' .. PS.Config.PointsName .. ' to spend!')
+			self:PS_NotifyMsg("notify.welcome_points", self:PS_GetPoints())
 		end)
 	end
 
@@ -151,7 +164,7 @@ function Player:PS_PlayerInitialSpawn()
 		timer.Create('PS_PointsOverTime_' .. self:SteamID64(), PS.Config.PointsOverTimeDelay * 60, 0, function()
 			if !IsValid(self) then return end
 			self:PS_GivePoints(PS.Config.PointsOverTimeAmount)
-			self:PS_Notify("You've been given ", PS.Config.PointsOverTimeAmount, " ", PS.Config.PointsName, " for playing on the server!")
+			self:PS_NotifyMsg("notify.points_over_time", PS.Config.PointsOverTimeAmount)
 		end)
 	end
 end
@@ -168,6 +181,42 @@ function Player:PS_Save()
 	PS:SetPlayerData(self, self.PS_Points, self.PS_Items)
 end
 
+-- Fills PS_Items[id].Modifiers from the ps_customization table, the one place they are saved.
+--
+-- Inventories saved before that rule still carry modifiers of their own. Where the table has no
+-- row for the item, those are moved into it, so nothing a player set up is lost; where it has
+-- one, the row wins, as it already did for equip and appearance. Either way the inventory is
+-- then saved once without them, and the old copy is gone for good.
+function Player:PS_LoadModifiers()
+	if not PS_LoadCustomizations then return end
+
+	local saved = PS_LoadCustomizations(self)
+	local moved, hadOld = 0, false
+
+	for item_id, entry in pairs(self.PS_Items) do
+		local old = istable(entry) and entry.Modifiers
+
+		if istable(old) and next(old) ~= nil then
+			hadOld = true
+			if not saved[item_id] then
+				PS_SetCustomization(self, item_id, old)
+				saved[item_id] = PS_GetSavedCustomization(self, item_id)
+				moved = moved + 1
+			end
+		end
+
+		if istable(entry) then entry.Modifiers = saved[item_id] or {} end
+	end
+
+	if hadOld and not self:IsBot() then
+		PS:SetPlayerData(self, self.PS_Points, self.PS_Items)
+		if moved > 0 then
+			print(string.format("[PointShop] Moved %d item setting(s) for %s into ps_customization.",
+				moved, self:Nick()))
+		end
+	end
+end
+
 function Player:PS_LoadData()
 	self.PS_Points = 0
 	self.PS_Items = {}
@@ -175,6 +224,7 @@ function Player:PS_LoadData()
 	PS:GetPlayerData(self, function(points, items)
 		self.PS_Points = points
 		self.PS_Items = items
+		self:PS_LoadModifiers()
 		self.PS_DataLoaded = true
 
 		-- Small delay to ensure player entity is networked to client before sending data
@@ -182,6 +232,7 @@ function Player:PS_LoadData()
 			if not IsValid(self) then return end
 			self:PS_SendPoints()
 			self:PS_SendItems()
+			PS:SendItemIndex(self)
 			-- Ensure clients receive clientsidemodel info after items are loaded
 			self:PS_SendClientsideModels()
 		end)
@@ -198,7 +249,7 @@ function Player:PS_CanPerformAction(itemname)
 
 
 	if not allowed then
-		self:PS_Notify('You\'re not allowed to do that at the moment!')
+		self:PS_NotifyMsg("notify.not_allowed_now")
 	end
 
 	return allowed
@@ -259,7 +310,10 @@ end
 function Player:PS_GiveItem(item_id)
 	if not PS.Items[item_id] then return false end
 
-	self.PS_Items[item_id] = { Modifiers = {}, Equipped = false }
+	-- Settings made before buying (a free item can be customised first) are already saved, so
+	-- they come with it.
+	local saved = PS_GetSavedCustomization and PS_GetSavedCustomization(self, item_id)
+	self.PS_Items[item_id] = { Modifiers = saved or {}, Equipped = false }
 
 	PS:GivePlayerItem(self, item_id, self.PS_Items[item_id])
 
@@ -308,7 +362,7 @@ function Player:PS_BuyItem(item_id, initial_mods)
 
 	-- Prevent buying items the player already owns
 	if self:PS_HasItem(item_id) then
-		self:PS_Notify('You already own this item!')
+		self:PS_NotifyMsg("notify.already_own")
 		return finish(false)
 	end
 
@@ -317,14 +371,21 @@ function Player:PS_BuyItem(item_id, initial_mods)
 	if not self:PS_HasPoints(points) then return finish(false) end
 	if not self:PS_CanPerformAction(item_id) then return finish(false) end
 
-	if ITEM.AdminOnly and not self:IsAdmin() then
-		self:PS_Notify('This item is Admin only!')
+	if ITEM.Hidden then
+		self:PS_NotifyMsg("notify.not_purchasable")
+		return finish(false)
+	end
+
+	-- The same admin check the admin tab uses (ULX usergroups). This was the engine's IsAdmin,
+	-- so a rank that could open the admin tab could be refused an admin-only item.
+	if ITEM.AdminOnly and not PS.Config.CanAccessAdminTab(self) then
+		self:PS_NotifyMsg("notify.admin_only")
 		return finish(false)
 	end
 
 	if ITEM.AllowedUserGroups and #ITEM.AllowedUserGroups > 0 then
 		if not table.HasValue(ITEM.AllowedUserGroups, self:PS_GetUsergroup()) then
-			self:PS_Notify('You\'re not in the right group to buy this item!')
+			self:PS_NotifyMsg("notify.wrong_group")
 			return finish(false)
 		end
 	end
@@ -335,14 +396,14 @@ function Player:PS_BuyItem(item_id, initial_mods)
 	if CATEGORY then
 		if CATEGORY.AllowedUserGroups and #CATEGORY.AllowedUserGroups > 0 then
 			if not table.HasValue(CATEGORY.AllowedUserGroups, self:PS_GetUsergroup()) then
-				self:PS_Notify('You\'re not in the right group to buy this item!')
+				self:PS_NotifyMsg("notify.wrong_group")
 				return finish(false)
 			end
 		end
 
 		if CATEGORY.CanPlayerSee then
 			if not CATEGORY:CanPlayerSee(self) then
-				self:PS_Notify('You\'re not allowed to buy this item!')
+				self:PS_NotifyMsg("notify.not_allowed_buy")
 				return finish(false)
 			end
 		end
@@ -357,7 +418,11 @@ function Player:PS_BuyItem(item_id, initial_mods)
 		end
 
 		if not allowed then
-			self:PS_Notify(message or 'You\'re not allowed to buy this item!')
+			if message then
+				self:PS_NotifyRaw(message)
+			else
+				self:PS_NotifyMsg("notify.not_allowed_buy")
+			end
 			return finish(false)
 		end
 	end
@@ -367,17 +432,17 @@ function Player:PS_BuyItem(item_id, initial_mods)
 	local ok, err = pcall(function() ITEM:OnBuy(self) end)
 	if not ok then
 		ErrorNoHalt("[PointShop] OnBuy failed for '" .. tostring(item_id) .. "': " .. tostring(err) .. "\n")
-		self:PS_Notify('Something went wrong buying that item. You have not been charged.')
+		self:PS_NotifyMsg("notify.buy_error")
 		return finish(false)
 	end
 
 	self:PS_TakePoints(points)
-	self:PS_Notify('Bought ', ITEM.Name, ' for ', points, ' ', PS.Config.PointsName)
+	self:PS_NotifyMsg("notify.bought_item", item_id, points)
 
 	hook.Call( "PS_ItemPurchased", nil, self, item_id )
 
 	if ITEM.SingleUse then
-		self:PS_Notify('Single use item. You\'ll have to buy this item again next time!')
+		self:PS_NotifyMsg("notify.single_use")
 		return finish(true)
 	end
 
@@ -428,7 +493,11 @@ function Player:PS_SellItem(item_id)
 		end
 
 		if not allowed then
-			self:PS_Notify(message or 'You\'re not allowed to sell this item!')
+			if message then
+				self:PS_NotifyRaw(message)
+			else
+				self:PS_NotifyMsg("notify.sell_not_allowed")
+			end
 			return false
 		end
 	end
@@ -447,14 +516,14 @@ function Player:PS_SellItem(item_id)
 
 	if not ok then
 		ErrorNoHalt("[PointShop] OnSell/OnHolster failed for '" .. tostring(item_id) .. "': " .. tostring(err) .. "\n")
-		self:PS_Notify('Something went wrong selling that item. Nothing has changed.')
+		self:PS_NotifyMsg("notify.sell_error")
 		return false
 	end
 
 	-- Remove before paying: if TakeItem fails the player keeps the item and gets nothing,
 	-- which is recoverable. Paying first and failing to remove hands out free points.
 	if not self:PS_TakeItem(item_id) then
-		self:PS_Notify('Something went wrong selling that item. Nothing has changed.')
+		self:PS_NotifyMsg("notify.sell_error")
 		return false
 	end
 
@@ -471,7 +540,7 @@ function Player:PS_SellItem(item_id)
 
 	hook.Call( "PS_ItemSold", nil, self, item_id )
 
-	self:PS_Notify('Sold ', ITEM.Name, ' for ', points, ' ', PS.Config.PointsName)
+	self:PS_NotifyMsg("notify.sold_item", item_id, points)
 
 	return true
 end
@@ -553,10 +622,14 @@ function Player:PS_EquipItem(item_id)
 		-- data not loaded, no such item, not owned -- returned false without a word, and
 		-- saying something now would be a behaviour change smuggled in with a refactor.
 		if reason and PS.Items[item_id] and self.PS_DataLoaded and self:PS_HasItem(item_id) then
-			self:PS_Notify(reason)
+			self:PS_NotifyRaw(reason)
 		end
 		return false
 	end
+
+	-- Already on: nothing to do. Without this the item counted against its own category
+	-- limit and OnEquip ran a second time -- a weapon item handed out a second copy.
+	if self.PS_Items[item_id].Equipped then return false end
 
 	local ITEM = PS.Items[item_id]
 	local cat_name = ITEM.Category
@@ -564,7 +637,7 @@ function Player:PS_EquipItem(item_id)
 
 	if CATEGORY and CATEGORY.AllowedEquipped > -1 then
 		if self:PS_NumItemsEquippedFromCategory(cat_name) + 1 > CATEGORY.AllowedEquipped then
-			self:PS_Notify('Only ' .. CATEGORY.AllowedEquipped .. ' item' .. (CATEGORY.AllowedEquipped == 1 and '' or 's') .. ' can be equipped from this category!')
+			self:PS_NotifyMsg("notify.equip_limit", CATEGORY.AllowedEquipped, "this category")
 			return false
 		end
 	end
@@ -593,6 +666,15 @@ function Player:PS_EquipItem(item_id)
 	--
 	-- So with gating off, one playermodel holsters all the others. You can only wear one
 	-- body, and without teams that is the entire rule.
+	if ITEM.TYPE == "trail" then
+		for id, item in pairs(self.PS_Items) do
+			local otherITEM = PS.Items[id]
+			if item_id ~= id and otherITEM and otherITEM.TYPE == "trail" and item.Equipped then
+				self:PS_HolsterItem(id)
+			end
+		end
+	end
+
 	if ITEM.TYPE == "playermodel" and CATEGORY then
 		local gating = PS:UsesTeamGating()
 
@@ -655,7 +737,7 @@ function Player:PS_EquipItem(item_id)
 				if SharedCategory == CATEGORY.Name then
 					if Cat.AllowedEquipped > -1 and CATEGORY.AllowedEquipped > -1 then
 						if NumEquipped(self,CatName) + NumEquipped(self,CATEGORY.Name) + 1 > Cat.AllowedEquipped then
-							self:PS_Notify('Only ' .. Cat.AllowedEquipped .. ' item'.. (Cat.AllowedEquipped == 1 and '' or 's') ..' can be equipped over ' .. ConCatCats .. '!')
+							self:PS_NotifyMsg("notify.equip_limit", Cat.AllowedEquipped, ConCatCats)
 							return false
 						end
 					end
@@ -668,7 +750,14 @@ function Player:PS_EquipItem(item_id)
 
 	-- The item's own hook: persistence for an appearance item, the whole mechanism for a
 	-- weapon or a powerup. It does not touch how the player looks.
-	ITEM:OnEquip(self, self.PS_Items[item_id].Modifiers)
+	--
+	-- If it errors, the equip is undone: the item never got its effect, so leaving it marked
+	-- equipped would only be true in memory -- it was neither saved nor synced before.
+	if not PS:RunItemHook(ITEM, "OnEquip", self, self.PS_Items[item_id].Modifiers) then
+		self.PS_Items[item_id].Equipped = false
+		self:PS_NotifyRaw("Something went wrong equipping that item.")
+		return false
+	end
 
 	-- An equip changes what you OWN. It does not disturb a loadout you are wearing.
 	--
@@ -684,7 +773,7 @@ function Player:PS_EquipItem(item_id)
 		PS:ApplyAppearance(self)
 	end
 
-	self:PS_Notify('Equipped ', ITEM.Name, '.')
+	self:PS_NotifyMsg("notify.equipped_item", item_id)
 	
 	hook.Call( "PS_ItemUpdated", nil, self, item_id, PS_ITEM_EQUIP )
 
@@ -711,20 +800,26 @@ function Player:PS_HolsterItem(item_id)
 	end
 
 	if not allowed then
-		self:PS_Notify(message or 'You\'re not allowed to holster this item!')
+		if message then
+			self:PS_NotifyRaw(message)
+		else
+			self:PS_NotifyMsg("notify.holster_not_allowed")
+		end
 		return false
 	end
 
 	self.PS_Items[item_id].Equipped = false
 
-	ITEM:OnHolster(self)
+	-- Holstering goes ahead even if the item's hook errors: taking something off is the safe
+	-- direction, and the error is logged with the item's name.
+	PS:RunItemHook(ITEM, "OnHolster", self)
 
 	-- Same as equipping: it changes what you own, not what you are borrowing. See PS_EquipItem.
 	if PS.IsLoadoutItem(ITEM) then
 		PS:ApplyAppearance(self)
 	end
 
-	self:PS_Notify('Holstered ', ITEM.Name, '.')
+	self:PS_NotifyMsg("notify.holstered_item", item_id)
 	
 	hook.Call( "PS_ItemUpdated", nil, self, item_id, PS_ITEM_HOLSTER )
 
@@ -765,8 +860,18 @@ function Player:PS_ModifyItem(item_id, modifications)
 		modifications = Sanitize(modifications)
 	end
 
+	-- Merged onto what is saved, then saved through the customization table, the one place
+	-- modifiers live. PS_SetCustomization also updates PS_Items[id].Modifiers, so there is
+	-- nothing for the inventory save to do: equipped did not change.
+	local merged = table.Copy(self.PS_Items[item_id].Modifiers or {})
 	for key, value in pairs(modifications) do
-		self.PS_Items[item_id].Modifiers[key] = value
+		merged[key] = value
+	end
+
+	if PS_SetCustomization then
+		PS_SetCustomization(self, item_id, merged)
+	else
+		self.PS_Items[item_id].Modifiers = merged
 	end
 
 	ITEM:OnModify(self, self.PS_Items[item_id].Modifiers)
@@ -774,8 +879,6 @@ function Player:PS_ModifyItem(item_id, modifications)
 	if PS.IsLoadoutItem(ITEM) then PS:ApplyAppearance(self) end
 
 	hook.Call( "PS_ItemUpdated", nil, self, item_id, PS_ITEM_MODIFY, modifications )
-
-	PS:SavePlayerItem(self, item_id, self.PS_Items[item_id])
 
 	self:PS_SendItemDelta(PS_DELTA_UPDATE, item_id)
 end
@@ -792,7 +895,7 @@ function Player:PS_AddClientsideModel(item_id)
 	net.Start('PS_AddClientsideModel')
 		net.WriteEntity(self)
 		net.WriteUInt(self:EntIndex(), 13)
-		net.WriteString(item_id)
+		PS_WriteItemID(item_id)
 	net.Broadcast()
 
 	if not PS.ClientsideModels[self] then PS.ClientsideModels[self] = {} end
@@ -817,7 +920,7 @@ function Player:PS_RemoveClientsideModel(item_id)
 
 	net.Start('PS_RemoveClientsideModel')
 		net.WriteEntity(self)
-		net.WriteString(item_id)
+		PS_WriteItemID(item_id)
 	net.Broadcast()
 
 	PS.ClientsideModels[self][item_id] = nil
@@ -881,7 +984,7 @@ function Player:PS_SendItemDelta(op, item_id)
 	net.Start('PS_ItemDelta')
 		net.WriteEntity(self)
 		net.WriteUInt(op, 2)
-		net.WriteString(item_id)
+		PS_WriteItemID(item_id)
 
 		if op ~= PS_DELTA_REMOVE then
 			net.WriteBool(entry.Equipped and true or false)
@@ -915,19 +1018,62 @@ end
 
 -- notifications
 
-function Player:PS_Notify(...)
-	local str = table.concat({...}, '')
+function Player:PS_NotifyMsg(msgKey, ...)
+	local id = PS_MSG[msgKey]
+	if not id then
+		self:PS_NotifyRaw(msgKey)
+		return
+	end
+
+	local def = PS_MSG[id]
+	local args = {...}
 
 	net.Start('PS_SendNotification')
-		net.WriteString(str)
+		net.WriteUInt(id, 6)
+		for i, ptype in ipairs(def.params) do
+			if ptype == "s" then
+				net.WriteString(tostring(args[i] or ""))
+			elseif ptype == "u" then
+				net.WriteUInt(tonumber(args[i]) or 0, 24)
+			elseif ptype == "i" then
+				PS_WriteItemID(tostring(args[i] or ""))
+			elseif ptype == "f" then
+				net.WriteFloat(tonumber(args[i]) or 0)
+			end
+		end
 	net.Send(self)
+end
+
+function Player:PS_NotifyRaw(str)
+	net.Start('PS_SendNotification')
+		net.WriteUInt(0, 6)
+		net.WriteString(tostring(str or ""))
+	net.Send(self)
+end
+
+function Player:PS_Notify(...)
+	self:PS_NotifyRaw(table.concat({...}, ''))
 end
 
 -- net receiver for data requests
 util.AddNetworkString('PS_RequestData')
+-- The client sends this once per session, on the first menu open (cl_init.lua,
+-- RequestDataOnce). Each one costs a full inventory serialisation -- about 7 KB -- so a client
+-- sending it on a loop was a cheap way to make the server do expensive work. Every other
+-- handler was throttled; this one was not.
+local REQUEST_DATA_COOLDOWN = 10
+
 net.Receive('PS_RequestData', function(len, ply)
 	if not IsValid(ply) then return end
-	
+
+	-- Nothing real to send until the load has finished, and the load sends it anyway.
+	if not ply.PS_DataLoaded then return end
+
+	if ply._PS_LastDataRequest and CurTime() - ply._PS_LastDataRequest < REQUEST_DATA_COOLDOWN then
+		return
+	end
+	ply._PS_LastDataRequest = CurTime()
+
 	-- Send fresh points and items data
 	ply:PS_SendPoints()
 	ply:PS_SendItems()
@@ -961,11 +1107,7 @@ hook.Add("OnPlayerChangedTeam", "PS_AppearanceTeamChange", function(ply, oldTeam
 			local ITEM = PS.Items[item_id]
 			if ITEM and item.Equipped and not PS.IsLoadoutItem(ITEM) then
 				local mods = LoadModifiers(ply, item_id, item)
-				if ITEM.OnSpawn then
-					ITEM:OnSpawn(ply, mods)
-				else
-					ITEM:OnEquip(ply, mods)
-				end
+				PS:RunItemHook(ITEM, ITEM.OnSpawn and "OnSpawn" or "OnEquip", ply, mods)
 			end
 		end
 

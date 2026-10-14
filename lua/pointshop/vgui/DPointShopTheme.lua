@@ -229,16 +229,9 @@ local function PresetSection()
 						end
 					end
 					
-					if IsValid(pnl) then
-						pnl:PromptSizing(function(ignoreSizing)
-							T.SetPreset(to, ignoreSizing)
-							T.SavePreset(to)
-							if IsValid(pnl) then pnl:BuildList() end
-						end)
-					else
-						T.SetPreset(to, false)
-						T.SavePreset(to)
-					end
+					T.SetPreset(to, true)
+					T.SavePreset(to)
+					if IsValid(pnl) then pnl:BuildList() end
 				end,
 			},
 
@@ -1235,87 +1228,6 @@ function PANEL:BuildFooter()
 			end,
 		})
 	end, 1)
-end
-
-function PANEL:PromptSizing(callback)
-	local M = PS.Theme.Metrics
-	local S = PS.Theme.Scale()
-
-	local blur = vgui.Create("DPanel", self)
-	blur:SetZPos(32767)
-	
-	local box = vgui.Create("DPanel", blur)
-	box:SetSize(math.Round(420 * S), math.Round(180 * S))
-
-	-- Only cover the body beneath the header, leaving the close button exposed
-	blur.PerformLayout = function(s, w, h)
-		local bar = self.BarH and self:BarH() or 32
-		s:SetPos(0, bar)
-		s:SetSize(self:GetWide(), self:GetTall() - bar)
-		if IsValid(box) then
-			box:Center()
-		end
-	end
-	
-	-- Darken the rest of the appearance panel
-	blur.Paint = function(s, w, h)
-		surface.SetDrawColor(0, 0, 0, 200)
-		surface.DrawRect(0, 0, w, h)
-	end
-	
-	box.Paint = function(s, w, h)
-		PS.Theme.PaintFrame(w, h)
-	end
-	
-	local title = vgui.Create("DLabel", box)
-	title:Dock(TOP)
-	title:DockMargin(M.Margin, M.Margin, M.Margin, 0)
-	title:SetFont("PS_Heading")
-	title:SetTextColor(PS.Theme.Text)
-	title:SetText("Apply Layout & Sizing?")
-	title:SetContentAlignment(5)
-	title:SizeToContents()
-	
-	local sub = vgui.Create("DLabel", box)
-	sub:Dock(TOP)
-	sub:DockMargin(M.Margin, M.Gap, M.Margin, 0)
-	sub:SetFont("PS_Default")
-	sub:SetTextColor(PS.Theme.TextDim)
-	sub:SetText("This preset contains custom dimensions.\nDo you want to apply them, or keep your current layout?")
-	sub:SetContentAlignment(5)
-	sub:SizeToContents()
-	
-	local btnWrap = vgui.Create("DPanel", box)
-	btnWrap:Dock(BOTTOM)
-	btnWrap:DockMargin(M.Margin, 0, M.Margin, M.Margin)
-	btnWrap:SetTall(M.ButtonH)
-	btnWrap.Paint = nil
-	
-	local chosen = false
-
-	local btnColors = PS.UI.Button(btnWrap, "Colors Only", "Neutral", function()
-		chosen = true
-		blur:Remove()
-		callback(true)
-	end)
-	btnColors:Dock(LEFT)
-	btnColors:SetWide(math.Round(190 * S))
-	
-	local btnAll = PS.UI.Button(btnWrap, "Colors & Layout", "Accent", function()
-		chosen = true
-		blur:Remove()
-		callback(false)
-	end)
-	btnAll:Dock(RIGHT)
-	btnAll:SetWide(math.Round(190 * S))
-
-	-- If the blur panel is removed without a choice (e.g. they closed the window or we added a cancel button),
-	-- force a rebuild so the dropdown natively reverts to the active preset.
-	blur.OnRemove = function()
-		if not chosen then
-			timer.Simple(0, function() if IsValid(self) then self:BuildList() end end)
-		end
-	end
 end
 
 vgui.Register("DPointShopTheme", PANEL, "DFrame")

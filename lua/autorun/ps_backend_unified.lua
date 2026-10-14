@@ -7,7 +7,6 @@ if SERVER then
     util.AddNetworkString("PS_ItemCustomization_Update")
     util.AddNetworkString("PS_ItemCustomization_Request")
     util.AddNetworkString("PS_ItemCustomization_Closed")
-    util.AddNetworkString("PS_ItemCustomization_PreviewUpdate")
     -- Accessory broadcast (consumed by ps_client_accessory.lua)
     util.AddNetworkString("PS_AccessoryCustomization_Update")
     -- Playermodel color broadcast (consumed by ps_backend_playermodel.lua client section → now inline)
@@ -37,6 +36,19 @@ if SERVER then
         return n
     end
 
+    -- A finite number clamped into [lo, hi], or `default` when the input is missing or not
+    -- finite. Every numeric customization field goes through this.
+    --
+    -- Only skin and bodygroups used Finite before. Accessory scale, offset, angle and colour,
+    -- trail colour and playermodel colour used tonumber and math.Clamp, which passes NaN
+    -- straight through -- so a modified client could save NaN positions that were stored and
+    -- broadcast to every player's accessory rendering.
+    local function Num(v, default, lo, hi)
+        local n = Finite(v)
+        if not n then return default end
+        return math.Clamp(n, lo, hi)
+    end
+
     -- How many entries the bodygroup loop will look at, whatever the table's size.
     --
     -- The accepted-count cap did not bound the work: an entry that fails validation does not
@@ -61,14 +73,14 @@ if SERVER then
         if itemType == "accessory" then
             -- Sanitize accessory data
             if mods.scale then
-                sanitized.scale = math.Clamp(tonumber(mods.scale) or 1, 0.1, 2)
+                sanitized.scale = Num(mods.scale, 1, 0.1, 2)
             end
-            
+
             if mods.offset and type(mods.offset) == "table" then
                 sanitized.offset = {
-                    math.Clamp(tonumber(mods.offset[1] or mods.offset.x) or 0, -30, 30),
-                    math.Clamp(tonumber(mods.offset[2] or mods.offset.y) or 0, -30, 30),
-                    math.Clamp(tonumber(mods.offset[3] or mods.offset.z) or 0, -30, 30)
+                    Num(mods.offset[1] or mods.offset.x, 0, -30, 30),
+                    Num(mods.offset[2] or mods.offset.y, 0, -30, 30),
+                    Num(mods.offset[3] or mods.offset.z, 0, -30, 30)
                 }
             end
 
@@ -78,18 +90,18 @@ if SERVER then
 
             if mods.ang and type(mods.ang) == "table" then
                 sanitized.ang = {
-                    math.Clamp(tonumber(mods.ang[1]) or 0, -180, 180),
-                    math.Clamp(tonumber(mods.ang[2]) or 0, -180, 180),
-                    math.Clamp(tonumber(mods.ang[3]) or 0, -180, 180)
+                    Num(mods.ang[1], 0, -180, 180),
+                    Num(mods.ang[2], 0, -180, 180),
+                    Num(mods.ang[3], 0, -180, 180)
                 }
             end
-            
+
             if mods.color and type(mods.color) == "table" then
                 sanitized.color = {
-                    r = math.Clamp(tonumber(mods.color.r or mods.color[1]) or 255, 0, 255),
-                    g = math.Clamp(tonumber(mods.color.g or mods.color[2]) or 255, 0, 255),
-                    b = math.Clamp(tonumber(mods.color.b or mods.color[3]) or 255, 0, 255),
-                    a = math.Clamp(tonumber(mods.color.a or mods.color[4]) or 255, 0, 255)
+                    r = Num(mods.color.r or mods.color[1], 255, 0, 255),
+                    g = Num(mods.color.g or mods.color[2], 255, 0, 255),
+                    b = Num(mods.color.b or mods.color[3], 255, 0, 255),
+                    a = Num(mods.color.a or mods.color[4], 255, 0, 255)
                 }
             end
 
@@ -178,19 +190,19 @@ if SERVER then
             
             if mods.playercolor and type(mods.playercolor) == "table" then
                 sanitized.playercolor = {
-                    math.Clamp(tonumber(mods.playercolor[1] or mods.playercolor.r) or 255, 0, 255),
-                    math.Clamp(tonumber(mods.playercolor[2] or mods.playercolor.g) or 255, 0, 255),
-                    math.Clamp(tonumber(mods.playercolor[3] or mods.playercolor.b) or 255, 0, 255)
+                    Num(mods.playercolor[1] or mods.playercolor.r, 255, 0, 255),
+                    Num(mods.playercolor[2] or mods.playercolor.g, 255, 0, 255),
+                    Num(mods.playercolor[3] or mods.playercolor.b, 255, 0, 255)
                 }
             end
         elseif itemType == "trail" then
             -- Sanitize trail data (color only)
             if mods.color and type(mods.color) == "table" then
                 sanitized.color = {
-                    r = math.Clamp(tonumber(mods.color.r or mods.color[1]) or 255, 0, 255),
-                    g = math.Clamp(tonumber(mods.color.g or mods.color[2]) or 255, 0, 255),
-                    b = math.Clamp(tonumber(mods.color.b or mods.color[3]) or 255, 0, 255),
-                    a = math.Clamp(tonumber(mods.color.a or mods.color[4]) or 255, 0, 255)
+                    r = Num(mods.color.r or mods.color[1], 255, 0, 255),
+                    g = Num(mods.color.g or mods.color[2], 255, 0, 255),
+                    b = Num(mods.color.b or mods.color[3], 255, 0, 255),
+                    a = Num(mods.color.a or mods.color[4], 255, 0, 255)
                 }
             end
         end
@@ -210,8 +222,10 @@ if SERVER then
         -- Check if item exists in global items table
         if PS and PS.Items and PS.Items[itemID] then
             local item = PS.Items[itemID]
-            -- Allow customization for free items or admin-only items if player is admin
-            if item.Price == 0 or (item.AdminOnly and ply:IsAdmin()) then
+            -- Free items can be customized before they are owned, on purpose: a player sets
+            -- one up first, and it is ready to use the moment they buy and equip it.
+            -- Admin-only items likewise for admins, by the same check the admin tab uses.
+            if item.Price == 0 or (item.AdminOnly and PS.Config.CanAccessAdminTab(ply)) then
                 return true
             end
         end
@@ -279,14 +293,15 @@ if SERVER then
         end
         PS_CustomizationRateLimits[steamid .. "_request"] = now
 
-        local itemID   = net.ReadString()
-        local itemType = net.ReadString()
+        local itemID   = PS_ReadItemID()
+        local itemType = PS_ITEMTYPE_REV[net.ReadUInt(2)]
+        if not itemID then return end
 
         local mods = PS_GetCustomization and PS_GetCustomization(ply, itemID) or {}
 
         net.Start("PS_ItemCustomization_Update")
-            net.WriteString(itemID)
-            net.WriteString(itemType)
+            PS_WriteItemID(itemID)
+            net.WriteUInt(PS_ITEMTYPE[itemType] or 0, 2)
             net.WriteTable(mods or {})
         net.Send(ply)
 
@@ -313,12 +328,12 @@ if SERVER then
             return
         end
 
-        local itemID   = net.ReadString()
-        local itemType = net.ReadString()
+        local itemID   = PS_ReadItemID()
+        local itemType = PS_ITEMTYPE_REV[net.ReadUInt(2)]
         local rawMods  = net.ReadTable()
 
-        if itemType ~= "accessory" and itemType ~= "playermodel" and itemType ~= "trail" then
-            print(string.format("[PS SECURITY] Invalid item type from %s: %s", ply:Nick(), tostring(itemType)))
+        if not itemID or not itemType then
+            print(string.format("[PS SECURITY] Invalid item type from %s", ply:Nick()))
             return
         end
 
@@ -346,18 +361,12 @@ if SERVER then
         -- no model. It is left alone deliberately: it is transient, it writes nothing, and the
         -- next PS:ApplyAppearance overwrites whatever it did.
         --
-        -- Both stores are still written. They are separate systems -- PS_Items lives in the
-        -- PData blob, customization lives in the ps_customization SQL table -- and letting them
-        -- drift is what made a stale row the loadout's problem.
+        -- One store. The ps_customization table is the only saved copy of an item's modifiers,
+        -- and PS_SetCustomization updates PS_Items[id].Modifiers alongside it. Both used to be
+        -- written by hand here, and letting them drift is what made a stale row the loadout's
+        -- problem.
         if itemType == "accessory" or itemType == "playermodel" then
             PS_SetCustomization(ply, itemID, mods)
-
-            if ply.PS_Items and ply.PS_Items[itemID] then
-                ply.PS_Items[itemID].Modifiers = mods
-                if PS and PS.SavePlayerItem then
-                    pcall(function() PS:SavePlayerItem(ply, itemID, ply.PS_Items[itemID]) end)
-                end
-            end
 
             PS:ApplyAppearance(ply)
 
@@ -382,56 +391,19 @@ if SERVER then
         end
     end)
     
-    -- Receive: Preview update (for immediate visual feedback)
-    net.Receive("PS_ItemCustomization_PreviewUpdate", function(len, ply)
-        if not IsValid(ply) then return end
+    -- No preview handler. Customizing is private: the panel previews on the player's own
+    -- character on their own client, and the server sees nothing until Apply
+    -- (PS_ItemCustomization_Update above). The panel restores the player's original look
+    -- itself when it closes without applying.
+    --
+    -- There used to be a PS_ItemCustomization_PreviewUpdate handler here that applied every
+    -- slider move to the player on the SERVER, so everyone watched you try things on -- and
+    -- it had no server-side throttle and accepted bodygroups from any owned item, not just
+    -- the model being worn.
 
-        -- Size limit for preview updates (1KB)
-        if len > 1024 then return end
-
-        local itemType = net.ReadString()
-        local updateType = net.ReadString() -- "bodygroup", "skin", "playercolor"
-        local itemID = net.ReadString()
-
-        -- Ownership check: must own the item being previewed
-        if not PlayerOwnsItem(ply, itemID) then return end
-
-        -- Team gate: same check applied on the save path
-        if PS and PS.Items and PS.Items[itemID] then
-            if not PS:CanEquipForTeam(ply, PS.Items[itemID]) then return end
-        end
-
-        -- Validate and sanitize preview updates
-        if updateType == "bodygroup" then
-            local bgID = net.ReadUInt(8)
-            local bgValue = net.ReadUInt(8)
-            -- Sanitize bodygroup values
-            if bgID < 32 and bgValue < 16 then
-                ply:SetBodygroup(bgID, bgValue)
-            end
-        elseif updateType == "skin" then
-            local skinValue = net.ReadUInt(8)
-            -- Sanitize skin value
-            if skinValue <= 255 then
-                ply:SetSkin(skinValue)
-            end
-        elseif updateType == "playercolor" then
-            local r = net.ReadUInt(8)
-            local g = net.ReadUInt(8)
-            local b = net.ReadUInt(8)
-
-            -- Branch on UseColor2Proxy the same way the save path does. Preview used to
-            -- always call SetPlayerColor, so for a modulation-path model the preview and
-            -- the applied result disagreed — you'd tune a colour that then changed on
-            -- Apply. Values are already 0-255 from UInt(8), so no clamping needed.
-            local useColor2 = PS.Items and PS.Items[itemID] and PS.Items[itemID].UseColor2Proxy or false
-            PS:ApplyColorToPlayer(ply, Color(r, g, b, 255), useColor2)
-        end
-    end)
-    
     -- Receive: Panel closed
     net.Receive("PS_ItemCustomization_Closed", function(len, ply)
-        local itemType = net.ReadString()
+        local itemType = PS_ITEMTYPE_REV[net.ReadUInt(2)]
         -- Panel closed - customizations already applied, no action needed
     end)
 end
@@ -446,8 +418,8 @@ if CLIENT then
         if not itemID or not itemType then return end
         
         net.Start("PS_ItemCustomization_Request")
-        net.WriteString(itemID)
-        net.WriteString(itemType)
+        PS_WriteItemID(itemID)
+        net.WriteUInt(PS_ITEMTYPE[itemType] or 0, 2)
         net.SendToServer()
         
         if PS and PS.Config and PS.Config.Debug then
@@ -456,51 +428,16 @@ if CLIENT then
         end
     end
     
-    -- Throttle tracker for preview updates (prevents spam when dragging sliders)
-    local previewUpdateThrottle = {}
+    -- PS_SendPreviewUpdate is gone with the server preview handler. The panel applies a
+    -- preview to the local player and sends nothing; see the note on the server side.
 
-    -- Send immediate preview update to server for visual feedback
-    -- itemID is required so the server can verify ownership and team restrictions
-    function PS_SendPreviewUpdate(itemType, itemID, updateType, ...)
-        if not itemType or not itemID or not updateType then return end
-
-        -- Throttle: only send once per 100ms per update type
-        local throttleKey = itemType .. "_" .. updateType
-        local now = RealTime()
-        if previewUpdateThrottle[throttleKey] and (now - previewUpdateThrottle[throttleKey]) < 0.1 then
-            return
-        end
-        previewUpdateThrottle[throttleKey] = now
-
-        net.Start("PS_ItemCustomization_PreviewUpdate")
-        net.WriteString(itemType)
-        net.WriteString(updateType)
-        net.WriteString(itemID)
-
-        if updateType == "bodygroup" then
-            local bgID, bgValue = ...
-            net.WriteUInt(bgID, 8)
-            net.WriteUInt(bgValue, 8)
-        elseif updateType == "skin" then
-            local skinValue = ...
-            net.WriteUInt(skinValue, 8)
-        elseif updateType == "playercolor" then
-            local r, g, b = ...
-            net.WriteUInt(r, 8)
-            net.WriteUInt(g, 8)
-            net.WriteUInt(b, 8)
-        end
-
-        net.SendToServer()
-    end
-    
     -- Apply customization (send to server)
     function PS_ApplyItemCustomization(itemID, itemType, mods)
         if not itemID or not itemType or not mods then return end
         
         net.Start("PS_ItemCustomization_Update")
-        net.WriteString(itemID)
-        net.WriteString(itemType)
+        PS_WriteItemID(itemID)
+        net.WriteUInt(PS_ITEMTYPE[itemType] or 0, 2)
         net.WriteTable(mods)
         net.SendToServer()
         
@@ -516,7 +453,7 @@ if CLIENT then
         if not itemType then return end
         
         net.Start("PS_ItemCustomization_Closed")
-        net.WriteString(itemType)
+        net.WriteUInt(PS_ITEMTYPE[itemType] or 0, 2)
         net.SendToServer()
     end
     

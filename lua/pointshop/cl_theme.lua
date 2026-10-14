@@ -1607,7 +1607,7 @@ function T.ResetToDefaults()
 	if id and id ~= CUSTOM and T.Presets[id] then
 		-- Through SetPreset rather than by hand, so the layering, the offset re-measure and
 		-- the sync all happen in the order they have to.
-		T.SetPreset(id)
+		T.SetPreset(id, true)
 		return
 	end
 
@@ -2037,7 +2037,7 @@ function T.SaveLook(name, withMetrics)
 
 	-- Switch to it, so the selector names what is now on screen rather than still saying
 	-- Custom while the thing it describes has been filed under a name.
-	T.SetPreset(T.LookID(safe))
+	T.SetPreset(T.LookID(safe), true)
 	T.SavePreset(T.LookID(safe))
 
 	return true
@@ -2167,15 +2167,10 @@ function T.Load()
 	-- slot if that is what was selected, and leaves the read-only looks untouched by it.
 	if isstring(tbl.preset) then
 		if tbl.preset == CUSTOM or T.Presets[tbl.preset] then
-			-- If the user has explicitly saved custom sizing, do not let the preset overwrite it on load
-			local hasCustomSizing = istable(tbl.metrics) and next(tbl.metrics) ~= nil
-			T.SetPreset(tbl.preset, hasCustomSizing)
+			T.SetPreset(tbl.preset, true)
 		else
-			-- Not registered yet, or gone. Held for RegisterPreset to pick up; if nothing
-			-- ever claims it the player just gets the shipped look, which is the right
-			-- outcome for a preset whose addon was removed.
 			pendingPreset = tbl.preset
-			pendingPresetSizing = istable(tbl.metrics) and next(tbl.metrics) ~= nil
+			pendingPresetSizing = true
 		end
 	end
 

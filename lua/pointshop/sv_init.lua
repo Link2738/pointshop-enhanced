@@ -73,7 +73,8 @@ local PS_MAX_PLAIN_BITS  = 2048    -- handlers that only carry an item id string
 net.Receive('PS_BuyItem', function(length, ply)
 	if length > PS_MAX_BUY_BITS then return end
 	if not PS_RateLimit(ply, 'buy') then return end
-	local item_id = net.ReadString()
+	local item_id = PS_ReadItemID()
+	if not item_id then return end
 	local initial_mods = net.ReadBool() and net.ReadTable() or nil
 	ply:PS_BuyItem(item_id, initial_mods)
 end)
@@ -81,19 +82,25 @@ end)
 net.Receive('PS_SellItem', function(length, ply)
 	if length > PS_MAX_PLAIN_BITS then return end
 	if not PS_RateLimit(ply, 'sell') then return end
-	ply:PS_SellItem(net.ReadString())
+	local item_id = PS_ReadItemID()
+	if not item_id then return end
+	ply:PS_SellItem(item_id)
 end)
 
 net.Receive('PS_EquipItem', function(length, ply)
 	if length > PS_MAX_PLAIN_BITS then return end
 	if not PS_RateLimit(ply, 'equip') then return end
-	ply:PS_EquipItem(net.ReadString())
+	local item_id = PS_ReadItemID()
+	if not item_id then return end
+	ply:PS_EquipItem(item_id)
 end)
 
 net.Receive('PS_HolsterItem', function(length, ply)
 	if length > PS_MAX_PLAIN_BITS then return end
 	if not PS_RateLimit(ply, 'holster') then return end
-	ply:PS_HolsterItem(net.ReadString())
+	local item_id = PS_ReadItemID()
+	if not item_id then return end
+	ply:PS_HolsterItem(item_id)
 end)
 
 -- REMOVED: the PS_ModifyItem net receiver.
@@ -116,21 +123,21 @@ net.Receive('PS_SendPoints', function(length, ply)
 	if not other or not IsValid(other) or not other:IsPlayer() then return end
 	if not ply or not IsValid(ply) or not ply:IsPlayer() then return end
 	if not ply:PS_HasPoints(points) then
-		ply:PS_Notify("You can't afford to give away ", points, " of your ", PS.Config.PointsName, ".")
+		ply:PS_NotifyMsg("notify.cant_afford_give", points)
 		return
 	end
 
 	ply.PS_LastGavePoints = ply.PS_LastGavePoints or 0
 	if ply.PS_LastGavePoints + 5 > CurTime() then
-		ply:PS_Notify("Slow down! You can't give away points that fast.")
+		ply:PS_NotifyMsg("notify.give_rate_limit")
 		return
 	end
 
 	ply:PS_TakePoints(points)
-	ply:PS_Notify("You gave ", other:Nick(), " ", points, " of your ", PS.Config.PointsName, ".")
-		
+	ply:PS_NotifyMsg("notify.gave_points_sender", other:Nick(), points)
+
 	other:PS_GivePoints(points)
-	other:PS_Notify(ply:Nick(), " gave you ", points, " of their ", PS.Config.PointsName, ".")
+	other:PS_NotifyMsg("notify.gave_points_receiver", ply:Nick(), points)
 
 	ply.PS_LastGavePoints = CurTime()
 end)
@@ -165,27 +172,27 @@ net.Receive('PS_GivePoints', function(length, ply)
 	
 	if PS_AdminTabAllowed(ply) and other and points and IsValid(other) and other:IsPlayer() then
 		other:PS_GivePoints(points)
-		other:PS_Notify(ply:Nick(), ' gave you ', points, ' ', PS.Config.PointsName, '.')
+		other:PS_NotifyMsg("notify.admin_gave_points", ply:Nick(), points)
 	end
 end)
 
 net.Receive('PS_TakePoints', function(length, ply)
 	local other = net.ReadEntity()
 	local points = math.Clamp(net.ReadInt(32), 0, 1000000)
-	
+
 	if PS_AdminTabAllowed(ply) and other and points and IsValid(other) and other:IsPlayer() then
 		other:PS_TakePoints(points)
-		other:PS_Notify(ply:Nick(), ' took ', points, ' ', PS.Config.PointsName, ' from you.')
+		other:PS_NotifyMsg("notify.admin_took_points", ply:Nick(), points)
 	end
 end)
 
 net.Receive('PS_SetPoints', function(length, ply)
 	local other = net.ReadEntity()
 	local points = math.Clamp(net.ReadInt(32), 0, 1000000)
-	
+
 	if PS_AdminTabAllowed(ply) and other and points and IsValid(other) and other:IsPlayer() then
 		other:PS_SetPoints(points)
-		other:PS_Notify(ply:Nick(), ' set your ', PS.Config.PointsName, ' to ', points, '.')
+		other:PS_NotifyMsg("notify.admin_set_points", ply:Nick(), points)
 	end
 end)
 
@@ -193,8 +200,8 @@ end)
 
 net.Receive('PS_GiveItem', function(length, ply)
 	local other = net.ReadEntity()
-	local item_id = net.ReadString()
-	
+	local item_id = PS_ReadItemID()
+
 	if PS_AdminTabAllowed(ply) and other and item_id and PS.Items[item_id] and IsValid(other) and other:IsPlayer() and not other:PS_HasItem(item_id) then
 		other:PS_GiveItem(item_id)
 	end
@@ -202,7 +209,7 @@ end)
 
 net.Receive('PS_TakeItem', function(length, ply)
 	local other = net.ReadEntity()
-	local item_id = net.ReadString()
+	local item_id = PS_ReadItemID()
 
 	if not PS_AdminTabAllowed(ply) then return end
 	if not item_id or item_id == '' then return end
@@ -221,8 +228,9 @@ net.Receive('PS_TakeItem', function(length, ply)
 		other.PS_Items[item_id].Equipped = false
 	end
 
+	-- Guarded, so a broken item can still be taken back by an admin.
 	if ITEM then
-		ITEM:OnHolster(other)
+		PS:RunItemHook(ITEM, "OnHolster", other)
 	end
 
 	other:PS_TakeItem(item_id)
@@ -288,6 +296,7 @@ util.AddNetworkString('PS_AdminRequestItems')
 util.AddNetworkString('PS_AdminItemsResponse')
 util.AddNetworkString('PS_AdminRequestSummary')
 util.AddNetworkString('PS_AdminSummaryResponse')
+util.AddNetworkString('PS_ItemIndex')
 
 -- PS_AdminTabAllowed was defined here, below five handlers that could not see it and so
 -- carried their own copy. It now lives above all of them.
@@ -439,8 +448,24 @@ function PS:GetPlayerData(ply, callback)
 	end)
 end
 
+-- What the provider stores for one owned item: whether it is equipped, and nothing else.
+--
+-- An item's modifiers are saved in one place, the ps_customization table (ps_backend_storage.lua).
+-- PS_Items[id].Modifiers is an in-memory copy of that row, filled on load and kept in step by
+-- PS_SetCustomization, so nothing written here may carry it. Storing it here as well was M9 in
+-- AUDIT.md: two saved copies, every write path had to update both, and they drifted.
+local function InventoryEntry(data)
+	return { Equipped = istable(data) and data.Equipped and true or false }
+end
+
+function PS.InventoryForStorage(items)
+	local out = {}
+	for item_id, data in pairs(items or {}) do out[item_id] = InventoryEntry(data) end
+	return out
+end
+
 function PS:SetPlayerData(ply, points, items)
-	self.DataProvider:SetData(ply, points, items)
+	self.DataProvider:SetData(ply, points, PS.InventoryForStorage(items))
 end
 
 function PS:SetPlayerPoints(ply, points)
@@ -456,11 +481,11 @@ function PS:TakePlayerPoints(ply, points)
 end
 
 function PS:SavePlayerItem(ply, item_id, data)
-	self.DataProvider:SaveItem(ply, item_id, data)
+	self.DataProvider:SaveItem(ply, item_id, InventoryEntry(data))
 end
 
 function PS:GivePlayerItem(ply, item_id, data)
-	self.DataProvider:GiveItem(ply, item_id, data)
+	self.DataProvider:GiveItem(ply, item_id, InventoryEntry(data))
 end
 
 function PS:TakePlayerItem(ply, item_id)

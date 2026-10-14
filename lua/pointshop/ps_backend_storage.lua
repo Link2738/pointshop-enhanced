@@ -28,32 +28,34 @@ end
 -- PS_SetCustomization, so the cache is authoritative as long as that invalidates.
 local customizationCache = {}
 
+-- Players whose rows were all loaded at once by PS_LoadCustomizations. For them a cache miss
+-- means "no row", so it needs no query.
+local fullyLoaded = {}
+
 hook.Add("PlayerDisconnected", "PS_ClearCustomizationCache", function(ply)
-    if IsValid(ply) then customizationCache[ply:SteamID()] = nil end
+    if not IsValid(ply) then return end
+    customizationCache[ply:SteamID()] = nil
+    fullyLoaded[ply:SteamID()] = nil
 end)
 
 function PS_GetCustomization(ply, itemID)
     if not IsValid(ply) or not itemID then return nil end
     local steamid = ply:SteamID()
 
+    -- `false` is the cached "no row exists" marker. It used to fall through to the query
+    -- anyway, so every absent row was re-queried on every read, which is what the marker
+    -- was there to stop.
     local byPlayer = customizationCache[steamid]
-    if byPlayer then
-        local hit = byPlayer[itemID]
-        -- `false` is the cached "no row exists" marker, so it has to be distinguished
-        -- from a plain miss (nil) or every absent row re-queries on every read.
-        if hit ~= nil then
-            if hit == false then
-                -- fall through to the default layers below
-            else
-                return hit
-            end
-        end
-    end
+    local hit = byPlayer and byPlayer[itemID]
+    if hit then return hit end
 
-    local row = sql.QueryRow(
-        "SELECT mods FROM ps_customization WHERE steamid = " .. sql.SQLStr(steamid) ..
-        " AND item_id = " .. sql.SQLStr(itemID)
-    )
+    local row
+    if hit == nil and not fullyLoaded[steamid] then
+        row = sql.QueryRow(
+            "SELECT mods FROM ps_customization WHERE steamid = " .. sql.SQLStr(steamid) ..
+            " AND item_id = " .. sql.SQLStr(itemID)
+        )
+    end
 
     customizationCache[steamid] = customizationCache[steamid] or {}
 
@@ -106,7 +108,12 @@ function PS_GetCustomization(ply, itemID)
         --
         -- Omitting the key lets those same guards skip, which is the correct behaviour:
         -- no saved colour means leave the player's colour alone.
-        return { skin = 0, bodygroups = {} }
+        --
+        -- Playermodels only. This used to be the answer for every item that was not an
+        -- accessory, so a trail or a weapon read back a skin and bodygroups it has no use for.
+        if PS.IsPlayermodelItem(ITEM) then
+            return { skin = 0, bodygroups = {} }
+        end
     end
 
     return nil
@@ -136,6 +143,53 @@ function PS_SetCustomization(ply, itemID, mods)
     -- here is what makes the cache safe to trust.
     customizationCache[steamid] = customizationCache[steamid] or {}
     customizationCache[steamid][itemID] = mods
+
+    -- And the in-memory copy on the player's inventory. This table is the only saved home for
+    -- an item's modifiers; PS_Items[id].Modifiers mirrors it for the code and the clients that
+    -- read the inventory, and this is the one place it is written on the server.
+    local entry = ply.PS_Items and ply.PS_Items[itemID]
+    if entry then entry.Modifiers = mods end
+end
+
+-- The player's own saved row for an item, or nil when they have none. Unlike
+-- PS_GetCustomization this does not fall back to the item's defaults.
+function PS_GetSavedCustomization(ply, itemID)
+    if not IsValid(ply) or not itemID then return nil end
+    PS_GetCustomization(ply, itemID)   -- fills the cache entry if it is cold
+    local byPlayer = customizationCache[ply:SteamID()]
+    local hit = byPlayer and byPlayer[itemID]
+    return hit or nil
+end
+
+-- Loads every row a player has in one query, fills the read cache, and returns them as
+-- { [itemID] = mods }.
+--
+-- Called once when their data loads. Reading row by row as items get touched would be one
+-- blocking query per owned item; this is one for the lot, and every later read hits the cache.
+function PS_LoadCustomizations(ply)
+    if not IsValid(ply) then return {} end
+    local steamid = ply:SteamID()
+
+    local rows = sql.Query("SELECT item_id, mods FROM ps_customization WHERE steamid = " .. sql.SQLStr(steamid))
+
+    local cache, out, legacy = {}, {}, {}
+    for _, row in ipairs(rows or {}) do
+        local ok, tbl = pcall(util.JSONToTable, row.mods or "")
+        if ok and istable(tbl) then
+            local normalized, changed = PS_NormalizeMods(tbl)
+            cache[row.item_id] = normalized
+            out[row.item_id] = normalized
+            if changed then legacy[#legacy + 1] = row.item_id end
+        end
+    end
+
+    customizationCache[steamid] = cache
+    fullyLoaded[steamid] = true
+
+    -- Same one-time upgrade the single-row read does, written back so it happens once.
+    for _, itemID in ipairs(legacy) do PS_SetCustomization(ply, itemID, out[itemID]) end
+
+    return out
 end
 
 -- ============================================================================
@@ -188,7 +242,9 @@ local function PurgeOrphanRows()
     if purged > 0 then
         -- Rows were deleted underneath the read cache; drop it wholesale rather than
         -- trying to evict selectively.
+        -- fullyLoaded goes with it: with the cache empty, a miss no longer means "no row".
         customizationCache = {}
+        fullyLoaded = {}
         MsgN(string.format("[PS MIGRATE] Purged %d customization row(s) for %d deleted item(s): %s",
             purged, #items, table.concat(items, ", ")))
     end
@@ -225,7 +281,7 @@ hook.Add("PlayerInitialSpawn", "PS_SendCustomizationsOnJoin", function(ply)
                 if mods and next(mods) then
                     net.Start("PS_AccessoryCustomization_Update")
                         net.WriteEntity(otherPly)
-                        net.WriteString(itemID)
+                        PS_WriteItemID(itemID)
                         net.WriteTable(mods)
                     net.Send(ply)
                 end

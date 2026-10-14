@@ -45,8 +45,8 @@ end
 net.Receive("PS_Movement_Sync", function()
 	local n = net.ReadUInt(8)
 	for _ = 1, n do
-		local k = net.ReadString()
-		values[k] = net.ReadFloat()
+		local k = PS_MOVEKEY_REV[net.ReadUInt(2)]
+		if k then values[k] = net.ReadFloat() end
 	end
 
 	-- Pushed into an open panel without firing the change callback, or the server's own
@@ -61,7 +61,7 @@ end
 
 local function Send(key, val)
 	net.Start("PS_Movement_Set")
-		net.WriteString(key)
+		net.WriteUInt(PS_MOVEKEY[key] or 0, 2)
 		net.WriteFloat(val)
 	net.SendToServer()
 end

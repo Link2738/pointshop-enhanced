@@ -129,8 +129,9 @@ end
 
 vgui.Register("DPointShopAuthModule", PANEL, "DFrame")
 
--- Console command to test it easily
-concommand.Add("ps_auth_test", function()
-	if IsValid(_PS_AUTH_TEST) then _PS_AUTH_TEST:Remove() end
-	_PS_AUTH_TEST = vgui.Create("DPointShopAuthModule")
-end)
+if PS and PS.Config and PS.Config.Debug then
+	concommand.Add("ps_auth_test", function()
+		if IsValid(_PS_AUTH_TEST) then _PS_AUTH_TEST:Remove() end
+		_PS_AUTH_TEST = vgui.Create("DPointShopAuthModule")
+	end)
+end

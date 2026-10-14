@@ -47,7 +47,8 @@ function PANEL:Init()
 	sizer:SetSize(20, 20)
 	sizer:SetZPos(32767) -- Ensure it is always on top of ItemScroll
 	sizer.Paint = function(s, w, h)
-		surface.SetDrawColor(255, 255, 255, 100)
+		local c = PS.Theme.Text
+		surface.SetDrawColor(c.r, c.g, c.b, 100)
 		local x, y = w - 2, h - 2
 		surface.DrawLine(x - 4, y, x, y - 4)
 		surface.DrawLine(x - 8, y, x, y - 8)
@@ -63,6 +64,7 @@ function PANEL:Init()
 	end
 	self.OnMouseReleased = function(s, code)
 		self.Sizing = nil
+		self.Dragging = nil
 		self:MouseCapture(false)
 	end
 
@@ -322,7 +324,13 @@ end
 function PANEL:ApplyLook()
 	local M = PS.Theme.Metrics
 
-	self:SetSize(FrameSize())
+	local saved = PS.Theme.Panels and PS.Theme.Panels["menu"]
+	if saved and saved.w and saved.h then
+		self:SetSize(math.Clamp(saved.w, self:GetMinWidth() or 550, ScrW()),
+			math.Clamp(saved.h, self:GetMinHeight() or 420, ScrH()))
+	else
+		self:SetSize(FrameSize())
+	end
 	self.Header:SetTall(M.HeaderH)
 
 	self.CategoryScroll:DockMargin(M.Margin, M.Gap, M.Margin, M.Gap)
@@ -519,6 +527,7 @@ function PANEL:PopulateItems()
 
 	for _, item in pairs(PS.Items) do
 		if item.Category == self.CurrentCategory.Name then
+			if item.Hidden and not LocalPlayer():PS_HasItem(item.ID) then continue end
 			if item.CanPlayerSee and not item:CanPlayerSee(LocalPlayer()) then continue end
 			table.insert(items, item)
 		end

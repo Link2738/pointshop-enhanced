@@ -90,8 +90,18 @@ end)
 
 -- A client whose hash did not match. Not gated: this only ever sends the theme, which every
 -- client is entitled to and would otherwise have been handed unasked.
+--
+-- Throttled, though. A client asks once, when its hash disagrees on join; each answer is the
+-- whole theme (about 3 KB), so a client asking in a loop was free load on the server.
+local THEME_REQUEST_COOLDOWN = 5
+
 net.Receive("PS_Theme_Request", function(_, ply)
-	if IsValid(ply) then Send(ply) end
+	if not IsValid(ply) then return end
+	if ply._PS_LastThemeRequest and CurTime() - ply._PS_LastThemeRequest < THEME_REQUEST_COOLDOWN then
+		return
+	end
+	ply._PS_LastThemeRequest = CurTime()
+	Send(ply)
 end)
 
 net.Receive("PS_Theme_SetDefault", function(_, ply)

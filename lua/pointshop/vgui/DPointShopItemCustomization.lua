@@ -445,7 +445,7 @@ function PANEL:CreateAccessorySliders()
     self.accessoryColorMixer:SetPos(baseX, y)
     self.accessoryColorMixer:SetSize(sliderW, 150)
     self.accessoryColorMixer:SetPalette(true)
-    self.accessoryColorMixer:SetAlphaBar(true)
+    self.accessoryColorMixer:SetAlphaBar(not self.useColor2)
     self.accessoryColorMixer:SetWangs(true)
     self.accessoryColorMixer:SetColor(Color(255, 255, 255, 255))
     self.accessoryColorMixer.ValueChanged = function(_, col)
@@ -514,11 +514,14 @@ end
 -- PLAYERMODEL-SPECIFIC UI
 -- ============================================================================
 
-function PANEL:CreatePlayermodelControls()
-    local baseX, w = self:GetContentColumn()
-    local y = self.ContentY
+-- The playermodel colour picker. Returns the y below it.
+--
+-- Not built at all when the gamemode profile says so (showPlayerColor = false), and the
+-- controls below move up into its space. Every other use of self.colorMixer already checks
+-- it exists, so with no mixer the saved modifications simply carry no playercolor.
+function PANEL:CreatePlayerColorPicker(baseX, w, y)
+    if not PS:ShowsPlayerColorPicker() then return y end
 
-    -- Color mixer
     local colorLabel = self:AddLabel(self, "Player Color")
     colorLabel:SetPos(baseX, y)
     colorLabel:SetSize(w, 20)
@@ -580,13 +583,15 @@ function PANEL:CreatePlayermodelControls()
                     col.r, col.g, col.b, tostring(useColor2)))
             end
             
-            -- Send to server for authoritative update
-            if PS_SendPreviewUpdate then
-                PS_SendPreviewUpdate(self.itemType, self.itemID, "playercolor", col.r, col.g, col.b)
-            end
+            -- Local only. The server sees nothing until Apply (see PS_ApplyItemCustomization).
         end
     end
-    y = y + 130
+    return y + 130
+end
+
+function PANEL:CreatePlayermodelControls()
+    local baseX, w = self:GetContentColumn()
+    local y = self:CreatePlayerColorPicker(baseX, w, self.ContentY)
 
     -- Scrollable area for bodygroups and skin
     local scrollPanel = self:Add("DScrollPanel")
@@ -749,9 +754,6 @@ function PANEL:_BuildBodygroupButtons(ent)
                 local ply = LocalPlayer()
                 if IsValid(ply) then
                     ply:SetSkin(val)
-                    if PS_SendPreviewUpdate then
-                        PS_SendPreviewUpdate(self.itemType, self.itemID, "skin", val)
-                    end
                 end
                 self:UpdateSkinButtonVisuals()
             end
@@ -814,11 +816,6 @@ function PANEL:_BuildBodygroupButtons(ent)
                         ply:SetupBones()
                     end
                     
-                    -- Send to server for authoritative update
-                    if PS_SendPreviewUpdate then
-                        PS_SendPreviewUpdate(self.itemType, self.itemID, "bodygroup", bgID, val)
-                    end
-                    
                     -- Update button visuals
                     self:UpdateBodygroupButtonVisuals(bgID)
                     
@@ -863,9 +860,6 @@ function PANEL:_BuildBodygroupButtons(ent)
             local ply = LocalPlayer()
             if IsValid(ply) then
                 ply:SetSkin(mods.skin)
-                if PS_SendPreviewUpdate then
-                    PS_SendPreviewUpdate(self.itemType, self.itemID, "skin", mods.skin)
-                end
             end
             self:UpdateSkinButtonVisuals()
         end
@@ -879,9 +873,6 @@ function PANEL:_BuildBodygroupButtons(ent)
                     ply:SetBodygroup(bgID, bgValue)
                     ply:InvalidateBoneCache()
                     ply:SetupBones()
-                    if PS_SendPreviewUpdate then
-                        PS_SendPreviewUpdate(self.itemType, self.itemID, "bodygroup", bgID, bgValue)
-                    end
                 end
                 self:UpdateBodygroupButtonVisuals(bgID)
             end
@@ -902,13 +893,6 @@ function PANEL:_BuildBodygroupButtons(ent)
                 -- modulation item — landing it where that model does not render it while
                 -- leaving modulation untouched.
                 PS:ApplyColorToPlayer(ply, pc, self:UsesColor2())
-                if PS_SendPreviewUpdate then
-                    PS_SendPreviewUpdate(self.itemType, self.itemID, "playercolor",
-                        pc[1] or pc.r or 255,
-                        pc[2] or pc.g or 255,
-                        pc[3] or pc.b or 255
-                    )
-                end
             end
         else
             -- No saved colour for this item. Show what the player is actually wearing
@@ -1007,7 +991,7 @@ function PANEL:CreateButtons()
     self._saveDefaultBtn.DoClick = function()
         local mods = self:GetSliderValues()
         net.Start("PS_ItemDefault_Set")
-            net.WriteString(self.itemID)
+            PS_WriteItemID(self.itemID)
             net.WriteTable(mods)
             net.WriteBool(false)
         net.SendToServer()
@@ -1024,7 +1008,7 @@ function PANEL:CreateButtons()
     self._clearDefaultBtn:SetPos(baseX, y)
     self._clearDefaultBtn.DoClick = function()
         net.Start("PS_ItemDefault_Set")
-            net.WriteString(self.itemID)
+            PS_WriteItemID(self.itemID)
             net.WriteTable({})
             net.WriteBool(true)
         net.SendToServer()
@@ -1161,7 +1145,6 @@ function PANEL:ResetPlayermodel()
     -- Skin
     self._skinValue = defaults.skin
     if IsValid(ply) then ply:SetSkin(defaults.skin) end
-    if PS_SendPreviewUpdate then PS_SendPreviewUpdate(self.itemType, self.itemID, "skin", defaults.skin) end
     self:UpdateSkinButtonVisuals()
 
     -- Bodygroups: every group the panel built gets its default (0 unless overridden).
@@ -1174,7 +1157,6 @@ function PANEL:ResetPlayermodel()
                 ply:InvalidateBoneCache()
                 ply:SetupBones()
             end
-            if PS_SendPreviewUpdate then PS_SendPreviewUpdate(self.itemType, self.itemID, "bodygroup", bgID, val) end
             self:UpdateBodygroupButtonVisuals(bgID)
         end
     end
@@ -1185,7 +1167,6 @@ function PANEL:ResetPlayermodel()
     if IsValid(ply) then
         PS:ApplyColorToPlayer(ply, Color(r, g, b, 255), self:UsesColor2())
     end
-    if PS_SendPreviewUpdate then PS_SendPreviewUpdate(self.itemType, self.itemID, "playercolor", r, g, b) end
 end
 
 -- ============================================================================
@@ -1858,8 +1839,8 @@ vgui.Register("PSItemCustomizationPanel", PANEL, "DFrame")
 
 if CLIENT then
     net.Receive("PS_ItemCustomization_Update", function()
-        local itemID = net.ReadString()
-        local itemType = net.ReadString()
+        local itemID = PS_ReadItemID()
+        local itemType = PS_ITEMTYPE_REV[net.ReadUInt(2)]
         local mods = net.ReadTable()
         
         if PS and PS.Config and PS.Config.Debug then
@@ -1941,30 +1922,14 @@ if CLIENT then
                                 print("  bodygroupButtons count:", v.bodygroupButtons and table.Count(v.bodygroupButtons) or 0)
                             end
                             
-                            -- Update skin slider max before applying saved value
-                            if v.skinSlider then
-                                local ply = LocalPlayer()
-                                local skinMax = 0
-                                if IsValid(ply) then
-                                    skinMax = ply:SkinCount() - 1
-                                end
-                                if v._itemSkinCount and v._itemSkinCount > 0 then
-                                    skinMax = math.max(skinMax, v._itemSkinCount - 1)
-                                end
-                                if skinMax < 0 then skinMax = 0 end
-                                v.skinSlider:SetMax(skinMax)
-                            end
-                            
-                            -- Apply skin
-                            if mods.skin and v.skinSlider then
-                                v.skinSlider:SetValue(mods.skin)
+                            -- Apply skin through the button system
+                            if mods.skin and v.skinButtons then
+                                v._skinValue = mods.skin
                                 local ply = LocalPlayer()
                                 if IsValid(ply) then
                                     ply:SetSkin(mods.skin)
-                                    if PS_SendPreviewUpdate then
-                                        PS_SendPreviewUpdate(itemType, itemID, "skin", mods.skin)
-                                    end
                                 end
+                                v:UpdateSkinButtonVisuals()
                                 if PS and PS.Config and PS.Config.Debug then
                                     print("[PS PANEL DEBUG] Applied skin:", mods.skin)
                                 end
@@ -1984,9 +1949,6 @@ if CLIENT then
                                             ply:InvalidateBoneCache()
                                             ply:SetupBones()
                                             
-                                            if PS_SendPreviewUpdate then
-                                                PS_SendPreviewUpdate(itemType, itemID, "bodygroup", bgID, bgValue)
-                                            end
                                         end
                                         v:UpdateBodygroupButtonVisuals(bgID)
                                     end
@@ -2016,13 +1978,6 @@ if CLIENT then
                                     -- Same fix as the pending-data path above: this was an
                                     -- unconditional SetPlayerColor with no path branch.
                                     PS:ApplyColorToPlayer(ply, pc, v:UsesColor2())
-                                    if PS_SendPreviewUpdate then
-                                        PS_SendPreviewUpdate(itemType, itemID, "playercolor",
-                                            pc[1] or pc.r or 255,
-                                            pc[2] or pc.g or 255,
-                                            pc[3] or pc.b or 255
-                                        )
-                                    end
                                     if PS and PS.Config and PS.Config.Debug then
                                         print("[PS PANEL DEBUG] Applied playercolor:", pc[1], pc[2], pc[3])
                                     end
@@ -2063,8 +2018,10 @@ if CLIENT then
         end
         
         if not foundPanel then
-            -- Store globally so panel can pick it up when it's created
             local key = itemType .. "_" .. itemID
+            if table.Count(PS_PendingCustomizationData) > 32 then
+                PS_PendingCustomizationData = {}
+            end
             PS_PendingCustomizationData[key] = mods
             
             if PS and PS.Config and PS.Config.Debug then

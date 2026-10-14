@@ -322,7 +322,7 @@ end)
 net.Receive('PS_ItemDelta', function(length)
 	local ply     = net.ReadEntity()
 	local op      = net.ReadUInt(2)
-	local item_id = net.ReadString()
+	local item_id = PS_ReadItemID()
 
 	if op == PS_DELTA_REMOVE then
 		-- Nothing further on the wire for a removal.
@@ -390,7 +390,7 @@ end)
 net.Receive('PS_AddClientsideModel', function(length)
 	local ply = net.ReadEntity()
 	local plyIndex = net.ReadUInt(13)
-	local item_id = net.ReadString()
+	local item_id = PS_ReadItemID()
 
 	-- Debug: log receipt of add-clientside-model net message and stacktrace
 	if PS and PS.Config and PS.Config.Debug then
@@ -443,7 +443,7 @@ end)
 
 net.Receive('PS_RemoveClientsideModel', function(length)
 	local ply = net.ReadEntity()
-	local item_id = net.ReadString()
+	local item_id = PS_ReadItemID()
 	
 	if not ply or not IsValid(ply) or not ply:IsPlayer() then return end
 	
@@ -497,7 +497,34 @@ net.Receive('PS_SendClientsideModels', function(length)
 end)
 
 net.Receive('PS_SendNotification', function(length)
-	local str = net.ReadString()
+	local msgID = net.ReadUInt(6)
+	local def = PS_MSG[msgID]
+
+	if not def then return end
+
+	local params = {}
+	for i, ptype in ipairs(def.params) do
+		if ptype == "s" then
+			params[i] = net.ReadString()
+		elseif ptype == "u" then
+			params[i] = net.ReadUInt(24)
+		elseif ptype == "i" then
+			local item_id = PS_ReadItemID()
+			local ITEM = item_id and PS.Items and PS.Items[item_id]
+			params[i] = ITEM and ITEM.Name or item_id or "?"
+		elseif ptype == "f" then
+			params[i] = net.ReadFloat()
+		end
+	end
+
+	local tmpl = PS_NOTIFY_TEMPLATES and PS_NOTIFY_TEMPLATES[def.key]
+	local str
+	if tmpl then
+		str = tmpl(params)
+	else
+		str = def.key .. ": " .. table.concat(params, ", ")
+	end
+
 	notification.AddLegacy(str, NOTIFY_GENERIC, 5)
 end)
 
