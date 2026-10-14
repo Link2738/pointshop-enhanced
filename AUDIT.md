@@ -253,6 +253,11 @@ behind the `COREFW` crash. Move them under `pointshop/` and include them in orde
 Found after M9. Neither one is urgent; both are cost that grows with players or items, which
 matters for a server meant to run on weak hardware.
 
+Both fixed 2026-10-14 in refactor stage 3 (`REFACTOR.md`). P1: after load the pdata provider
+writes the in-memory inventory and points, with item writes in one tick merged into one, flushed
+on disconnect and shutdown. P2: the joiner gets one packed `PS_Appearance_Sync` per player;
+`PS_AccessoryCustomization_Update` is gone.
+
 **P1. Every equip rewrites the whole inventory.** `providers/pdata.lua:29` (`GiveItem`,
 `TakeItem`, and `SaveItem` through it). Each equip, holster, buy or sell decodes the player's
 whole inventory from JSON, changes one item and encodes it all back. It reads the stored copy

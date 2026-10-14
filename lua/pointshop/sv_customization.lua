@@ -11,10 +11,8 @@
 -- Unified customization messages
 util.AddNetworkString("PS_ItemCustomization_Update")
 util.AddNetworkString("PS_ItemCustomization_Request")
--- Accessory settings for one player's item, server to client (consumed by
--- cl_accessory_sync.lua). Sent on join by ps_backend_storage.lua.
-util.AddNetworkString("PS_AccessoryCustomization_Update")
-
+-- PS_AccessoryCustomization_Update is gone: its last sender, the join sync, sends
+-- PS_Appearance_Sync instead (sv_appearance.lua).
 -- PS_ItemCustomization_Closed (a client telling the server the panel closed, received and
 -- ignored) and PS_PlayerModelColor_Broadcast (registered, never sent) are gone.
 

@@ -40,7 +40,7 @@ work can resume after an interruption. Agreed 2026-10-14.
   `cl_accessory_sync.lua`; the two small autorun loaders become plain includes. Only
   `autorun/pointshop.lua` stays in autorun.
 
-- [ ] **3. Performance.**
+- [x] **3. Performance.**
   - P1: after load, inventory saves from memory instead of reading and rewriting the stored JSON.
   - P2: the join sync of other players' accessory settings becomes one packed message per
     player (`PS_WriteModifiers`) instead of one `net.WriteTable` per accessory.
@@ -89,3 +89,12 @@ work can resume after an interruption. Agreed 2026-10-14.
   previews were overwritten by the server's networked values and only showed after Apply. The
   customization panel now re-applies the player's changed values in a PrePlayerDraw hook while
   previewing. A consequence of H3 (server previews removed), not of the refactor.
+- 2026-10-14: stage 3 built. Boots and runs; the multiplayer checks are in PLAYTEST.md, to be run with testers.
+  - P1 (`providers/pdata.lua`): once `PS_DataLoaded`, `GiveItem`/`SaveItem`/`TakeItem` write
+    the in-memory inventory (one `SetPData` per tick, merged), and `GivePoints` writes
+    `ply.PS_Points`; no read, no decode. Before load the old read-modify-write stays. Pending
+    item writes flush on `PlayerDisconnected` and `ShutDown`.
+  - P2: `PS:SendAppearanceTo(target, ply)` in `sv_appearance.lua` sends one packed
+    `PS_Appearance_Sync` to a joiner per other player (`PS_AppearanceOnJoin`), replacing
+    `PS_SendCustomizationsOnJoin`. It sends the current appearance set, so a worn loadout is
+    shown correctly to joiners (it was not). `PS_AccessoryCustomization_Update` removed.

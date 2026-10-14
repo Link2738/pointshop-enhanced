@@ -259,36 +259,8 @@ concommand.Add("ps_purge_orphans", function(ply)
     PurgeOrphanRows()
 end)
 
--- ============================================================================
--- LATE-JOIN SYNC
--- Send equipped accessories' customizations to a newly joining player so they
--- see existing players' cosmetics immediately.
--- ============================================================================
-
-hook.Add("PlayerInitialSpawn", "PS_SendCustomizationsOnJoin", function(ply)
-    if not IsValid(ply) then return end
-    timer.Simple(0.5, function()
-        if not IsValid(ply) then return end
-        for _, otherPly in ipairs(player.GetAll()) do
-            if otherPly == ply or not IsValid(otherPly) then continue end
-            if not otherPly.PS_Items then continue end
-            for itemID, itemData in pairs(otherPly.PS_Items) do
-                if not itemData.Equipped then continue end
-                local ITEM = PS.Items and PS.Items[itemID]
-                if not ITEM then continue end
-                if not (ITEM.Attachment or ITEM.Bone or ITEM.TYPE == "accessory") then continue end
-                local mods = PS_GetCustomization(otherPly, itemID)
-                if mods and next(mods) then
-                    net.Start("PS_AccessoryCustomization_Update")
-                        net.WriteEntity(otherPly)
-                        PS_WriteItemID(itemID)
-                        net.WriteTable(mods)
-                    net.Send(ply)
-                end
-            end
-        end
-    end)
-end)
+-- The late-join sync of other players' accessory settings moved to sv_appearance.lua
+-- (PS_AppearanceOnJoin), where it sends each player's packed appearance set.
 
 -- ============================================================================
 -- CONSOLE COMMANDS

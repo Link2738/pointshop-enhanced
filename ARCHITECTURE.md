@@ -177,9 +177,16 @@ The shop wraps these in `PS:GetPlayerData`, `PS:SetPlayerData`, `PS:SavePlayerIt
 - `PS_Points`: the number.
 - `PS_Items`: JSON of `{ "<item_id>": { "Equipped": true|false } }`.
 
-`GiveItem` and `TakeItem` read the stored JSON, change one key and write it back. They read
-storage rather than `ply.PS_Items` so that a write landing before the player's data has
-loaded cannot overwrite their whole inventory with a partial one.
+Every pdata write has two paths, chosen by `ply.PS_DataLoaded`:
+
+- **Before load:** read what is stored, change the one value, write it back. The in-memory copy
+  is not trustworthy yet, and writing it would replace the whole inventory (or balance) with a
+  partial one.
+- **After load:** write the in-memory value as it stands. The shop always updates
+  `ply.PS_Items` / `ply.PS_Points` before calling the provider, so this is the same result
+  without the SQL read and JSON decode. Item writes (`GiveItem`, `SaveItem`, `TakeItem`) in the
+  same tick are merged into one `SetPData` on the next tick, and any pending write is flushed
+  on `PlayerDisconnected` and `ShutDown`. Points (`GivePoints`) write `ply.PS_Points` at once.
 
 On load, `PS:ValidateItems` drops entries whose item no longer exists and upgrades old
 modifier shapes (section 4.3).
@@ -220,9 +227,10 @@ in `PS.Items` are deleted in one `GROUP BY` query and chunked `DELETE ... IN` st
 such settings with no row into the table, sets every `Modifiers` from the table, and saves the
 inventory once without them.
 
-**Join sync of other players' settings.** `PS_SendCustomizationsOnJoin` sends the joiner one
-`PS_AccessoryCustomization_Update` per accessory equipped by every other player, 0.5 s after
-`PlayerInitialSpawn`.
+**Join sync of other players' settings.** 0.5 s after `PlayerInitialSpawn`,
+`PS_AppearanceOnJoin` (`sv_appearance.lua`) calls `PS:SendAppearanceTo(joiner, other)` for every
+other player: one `PS_Appearance_Sync` to the joiner, carrying that player's current accessory
+set (their loadout, if one is on) packed with `PS_WriteModifiers`.
 
 ### 4.3 Modifier shapes
 
@@ -400,8 +408,7 @@ Direction: C→S client to server, S→C server to client, S→all broadcast. "O
 | `PS_AddClientsideModel` | S→all | Entity; UInt(13) EntIndex; item |
 | `PS_RemoveClientsideModel` | S→all | Entity; item |
 | `PS_SendClientsideModels` | S→C | Table `{ [EntIndex] = { [item_id] = item_id } }`, all players |
-| `PS_Appearance_Sync` | S→all | Entity; UInt(8) n; n × [item, Modifiers] |
-| `PS_AccessoryCustomization_Update` | S→C | Entity; item; Table mods (join sync, 4.2) |
+| `PS_Appearance_Sync` | S→all, or S→C to a joiner | Entity; UInt(8) n; n × [item, Modifiers] |
 
 ### Customization
 
@@ -658,7 +665,7 @@ wanted and only uses its memory to decide what to remove.
 `PS.ClientsideModels[ply][item_id]` holds a `ClientsideModel` with `SetNoDraw(true)`, created
 by `Player:PS_AddClientsideModel` (which first removes any existing model for that item or that
 model path). Settings come from `PS_AccessoryCustomizations[ply][item_id]`, filled by
-`PS_Appearance_Sync` and `PS_AccessoryCustomization_Update`.
+`PS_Appearance_Sync` (on every appearance change, and to a joiner for each other player).
 
 Each `PostPlayerDraw` for a living player, for each accessory:
 

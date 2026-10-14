@@ -223,7 +223,8 @@ end
 -- customization bug on somebody else's hat.
 local MAX_SYNC = 255
 
-local function Sync(ply, accessories)
+-- To everyone, or to one player when `target` is given.
+local function Sync(ply, accessories, target)
 	local n = math.min(#accessories, MAX_SYNC)
 
 	net.Start("PS_Appearance_Sync")
@@ -235,7 +236,21 @@ local function Sync(ply, accessories)
 			PS_WriteItemID(entry.id)
 			PS_WriteModifiers(entry.mods)
 		end
-	net.Broadcast()
+	if IsValid(target) then net.Send(target) else net.Broadcast() end
+end
+
+-- Tells one client how `ply`'s accessories are set up. For a player joining: everyone else's
+-- current look, one packed message per player.
+--
+-- This replaced a join sync that sent one PS_AccessoryCustomization_Update -- an untyped
+-- net.WriteTable -- per accessory per player: 30 players with 8 hats was 240 messages in one
+-- tick. It also read the owned set, so a player wearing a loadout was shown to the joiner in
+-- their own hats. The set here is the same one everyone else was sent.
+function PS:SendAppearanceTo(target, ply)
+	if not IsValid(target) or not IsValid(ply) or not ply.PS_Items then return end
+	local accessories = PS:AppearanceSet(ply)
+	if #accessories == 0 then return end
+	Sync(ply, accessories, target)
 end
 
 -- Makes the character match the set.
@@ -322,6 +337,18 @@ end
 -- ============================================================================
 -- LIFETIME
 -- ============================================================================
+
+-- A joining player is told everyone else's accessory settings, one packed message per player.
+-- Half a second in, as before, so the joiner's Lua state is ready to receive. Which models to
+-- draw is sent separately, by PS_SendClientsideModels once the joiner's own data has loaded.
+hook.Add("PlayerInitialSpawn", "PS_AppearanceOnJoin", function(ply)
+	timer.Simple(0.5, function()
+		if not IsValid(ply) then return end
+		for _, other in ipairs(player.GetAll()) do
+			if other ~= ply then PS:SendAppearanceTo(ply, other) end
+		end
+	end)
+end)
 
 hook.Add("PlayerDisconnected", "PS_AppearanceForget", function(ply)
 	overlay[ply] = nil

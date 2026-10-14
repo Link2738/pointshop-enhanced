@@ -1,7 +1,7 @@
 --[[
 	pointshop/cl_accessory_sync.lua
 	Other players' accessory settings, client side: PS_AccessoryCustomizations, filled from
-	PS_Appearance_Sync and PS_AccessoryCustomization_Update and pushed into live models.
+	PS_Appearance_Sync and pushed into live models.
 	Storage is server side, in ps_backend_storage.lua.
 
 	Was lua/autorun/ps_client_accessory.lua.
@@ -43,13 +43,8 @@ local function StoreMods(ply, itemID, mods)
     end
 end
 
-net.Receive("PS_AccessoryCustomization_Update", function()
-    local ply    = net.ReadEntity()
-    local itemID = PS_ReadItemID()
-    local mods   = net.ReadTable()
-
-    StoreMods(ply, itemID, mods)
-end)
+-- PS_AccessoryCustomization_Update (one untyped table per accessory) is gone. Its last sender
+-- was the join sync, which now sends PS_Appearance_Sync to the joiner instead.
 
 -- A player's whole accessory overlay, in one bit-packed message.
 --
