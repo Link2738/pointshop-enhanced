@@ -137,6 +137,15 @@ function PS:AppearanceSet(ply)
 		-- An overlay has already been filtered and ordered by whoever set it.
 		for _, entry in ipairs(current) do
 			local ITEM = PS.Items[entry.id]
+
+			-- A loadout entry with no settings of its own (none saved, or none that survived the
+			-- sanitizer) shows as the player's own settings for that item, else its defaults --
+			-- the owner's override, else the item file. It was sent with no settings at all, and
+			-- every client drew it at scale 1 on the bone's origin, unrotated.
+			if ITEM and entry.mods == nil then
+				entry = { id = entry.id, mods = PS:GetItemModifiers(ply, entry.id) }
+			end
+
 			if ITEM then
 				if PS.IsPlayermodelItem(ITEM) then
 					models[#models + 1] = entry

@@ -183,7 +183,11 @@ function PANEL:DrawAccessory(ITEM, model, mods)
 
 		pos, ang = attach.Pos, attach.Ang
 	else
-		local bone_id = self.Entity:LookupBone(ITEM.Bone)
+		-- The owner's bone override first, as the in-game draw does (cl_init.lua). Without it an
+		-- item the owner moved to another bone was previewed on the old one, with offsets meant
+		-- for the new one.
+		local override = PS_ItemDefaultOverrides and PS_ItemDefaultOverrides[ITEM.ID]
+		local bone_id = self.Entity:LookupBone((override and override.bone) or ITEM.Bone)
 		if not bone_id then return end
 
 		pos, ang = self.Entity:GetBonePosition(bone_id)
@@ -222,12 +226,13 @@ function PANEL:DrawOtherModels()
 		for _, entry in ipairs(self.Outfit.items or {}) do
 			local ITEM = PS.Items[entry.id]
 			if ITEM then
-				-- Falls back to what the item declares. An accessory that has never been
-				-- customized has nothing stored, and its DefaultModifications are its
-				-- offset, angle and scale -- without them it draws at the origin of the
-				-- bone, unrotated, which is not where it goes.
+				-- Falls back to the item's defaults: the owner's override if one is set, else
+				-- what the item file declares (PS_GetItemDefault). An accessory that has never
+				-- been customized has nothing stored, and without them it draws at the origin of
+				-- the bone, unrotated, which is not where it goes. The item file alone was used
+				-- here, so an owner's tuning never reached the preview.
 				self:DrawAccessory(ITEM, self.OutfitModels[entry.id],
-					entry.mods or ITEM.DefaultModifications)
+					entry.mods or (PS_GetItemDefault and PS_GetItemDefault(entry.id)) or ITEM.DefaultModifications)
 			end
 		end
 		return

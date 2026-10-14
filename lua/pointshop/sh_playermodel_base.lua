@@ -72,10 +72,11 @@ function BASE:OnEquip(ply, modifications)
 
     local itemID = self.ID or self.Model
 
-    -- Stored first, passed second. The stored row is what the player customised; the passed
-    -- table is what the caller happened to have, which for a brand-new item is empty.
-    local mods = (PS_GetCustomization and PS_GetCustomization(ply, itemID)) or modifications or {}
-    if PS_SetCustomization then PS_SetCustomization(ply, itemID, mods) end
+    -- Nothing saved. This used to look the settings up and write them into the player's row;
+    -- for a model the player never customized that wrote its defaults (the owner's override at
+    -- that moment) in as the player's own, so later owner tuning never reached them. A player's
+    -- row now only holds what they chose; the rest resolves to the current defaults when the
+    -- appearance is applied.
 
     if PS and PS.Config and PS.Config.Debug then
         print(string.format("[PS Playermodel] OnEquip for %s - itemID: %s, model: %s",
@@ -96,13 +97,9 @@ end
 function BASE:OnHolster(ply)
 end
 
+-- Nothing: PS_ModifyItem, the only caller, has already saved the merged settings. This used to
+-- save again from a lookup that falls back to the defaults (the same freeze as OnEquip above).
 function BASE:OnModify(ply, modifications)
-    if not self.Bodygroups then return end
-    if not SERVER then return end
-
-    local itemID = self.ID or self.Model
-    local mods = (PS_GetCustomization and PS_GetCustomization(ply, itemID)) or modifications or {}
-    if PS_SetCustomization then PS_SetCustomization(ply, itemID, mods) end
 end
 
 if CLIENT then

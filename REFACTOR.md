@@ -98,3 +98,13 @@ work can resume after an interruption. Agreed 2026-10-14.
     `PS_Appearance_Sync` to a joiner per other player (`PS_AppearanceOnJoin`), replacing
     `PS_SendCustomizationsOnJoin`. It sends the current appearance set, so a worn loadout is
     shown correctly to joiners (it was not). `PS_AccessoryCustomization_Update` removed.
+- 2026-10-14: owner defaults fix (reported: loadout previews ignored owner defaults). Root cause:
+  the accessory and playermodel bases' `OnEquip` (and `OnModify`) wrote the looked-up settings
+  into the player's row, and for an item never customized that lookup is the defaults, so the
+  first equip froze the owner's defaults of that moment into the player's own settings. They no
+  longer save anything. Also: loadout capture stores only the player's own settings; the
+  customization Apply sends the owner an inventory delta so the client's copy is exact; the
+  loadout and shop previews resolve missing settings through `PS_GetItemDefault` and honour the
+  owner's bone override; the client `PS_GetCustomization` falls back to the defaults; and an
+  overlay entry with no settings is drawn with the player's own, else the defaults (it was drawn
+  at the bone origin for everyone). Rows frozen before this fix are unchanged.

@@ -267,17 +267,19 @@ function L.Capture(name)
 			if PS.IsPlayermodelItem(ITEM) then
 				mods = WornModelMods(ply, ITEM)
 			else
-				-- The customization store first, PS_Items second.
+				-- The player's OWN settings for the item, or nothing.
 				--
-				-- Customizing an accessory goes panel -> server -> PS_AccessoryCustomization_
-				-- Update broadcast, and that broadcast fills PS_AccessoryCustomizations. It
-				-- does not touch PS_Items[id].Modifiers, which is only written when OnModify
-				-- runs on this client -- which the panel's save path never does.
+				-- Not what is currently drawn (PS_GetCustomization), which for an item the
+				-- player never customized is the item's defaults -- the owner's override at the
+				-- moment of saving. Saving that baked the defaults into the loadout, so an owner
+				-- tuning a hat later never reached it. With no settings stored, the defaults are
+				-- resolved when the loadout is previewed or worn, from whatever they are then.
 				--
-				-- So PS_Items held whatever arrived at join, and a loadout saved right after
-				-- changing an offset recorded the old offset. PS_GetCustomization reads the
-				-- store the broadcast actually fills.
-				mods = (PS_GetCustomization and PS_GetCustomization(ply, id)) or data.Modifiers
+				-- PS_Items[id].Modifiers is exactly the player's own settings, or {}: the server
+				-- keeps it in step and sends the owner a delta whenever it changes
+				-- (sv_customization.lua).
+				local own = data.Modifiers
+				mods = (istable(own) and next(own) ~= nil) and own or nil
 			end
 
 			items[#items + 1] = { id = id, mods = mods }

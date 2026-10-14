@@ -266,7 +266,9 @@ function PANEL:Select(index)
 			-- customized has nothing stored -- and its DefaultModifications are what it looks
 			-- like, not an absence. acerola_player declares skin 0, four bodygroups and a
 			-- white playercolor; with no fallback the preview showed none of them.
-			mods = entry.mods or ITEM.DefaultModifications
+			--
+			-- The owner's override first (PS_GetItemDefault), as everywhere else.
+			mods = entry.mods or (PS_GetItemDefault and PS_GetItemDefault(entry.id)) or ITEM.DefaultModifications
 		end
 	end
 

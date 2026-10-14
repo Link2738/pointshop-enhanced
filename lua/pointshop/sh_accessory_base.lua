@@ -45,11 +45,18 @@ if CLIENT then
         PrintTable(PS_AccessoryCustomizations)
     end)
 
-    -- Client-side lookup keyed by itemID (matches the broadcast key post-migration)
+    -- Client-side lookup keyed by itemID (matches the broadcast key post-migration).
+    --
+    -- What the server last sent for this player's item, else the item's defaults -- the owner's
+    -- override, else the item file (PS_GetItemDefault) -- the same order the server resolves in.
+    -- Without the fallback an item nobody had synced (the shop's hover preview of something not
+    -- worn) had no settings at all and drew at the bone's origin.
     function PS_GetCustomization(ply, itemID)
         PS_AccessoryCustomizations = PS_AccessoryCustomizations or {}
         if not ply or not itemID then return nil end
-        return PS_AccessoryCustomizations[ply] and PS_AccessoryCustomizations[ply][itemID] or nil
+        local synced = PS_AccessoryCustomizations[ply] and PS_AccessoryCustomizations[ply][itemID]
+        if synced then return synced end
+        return PS_GetItemDefault and PS_GetItemDefault(itemID) or nil
     end
 
     function BASE:Modify(ply, modifications)
@@ -67,30 +74,17 @@ end
 -- the loadout system need a second copy of the apply half. The model is put on and taken off
 -- by PS:ApplyAppearance, which is the only thing that knows the whole set.
 
+-- Nothing to do: equipping an accessory saves nothing and shows nothing by itself.
+--
+-- It used to look the item's settings up and write them into the player's row. For an item the
+-- player never customized, the lookup returns the item's defaults -- the owner's override at that
+-- moment -- so the first equip froze those defaults into the player's own settings, and an
+-- owner's later tuning never reached anyone who had already equipped the item. A player's row
+-- now only ever holds settings they chose (Apply in the customization panel, or settings staged
+-- before buying); everything else resolves to the current defaults when it is drawn.
+--
+-- Showing it is PS:ApplyAppearance's, which the equip path calls afterwards.
 function BASE:OnEquip(ply, modifications)
-    if not SERVER then return end
-
-    local mods = nil
-
-    -- Treat an empty table the same as nil so we fall through to stored/default data.
-    -- PointShop passes modifications = {} for brand-new items that have never been
-    -- customised, which would otherwise skip PS_GetCustomization entirely.
-    if modifications ~= nil and type(modifications) == "table" and next(modifications) ~= nil then
-        mods = modifications
-    elseif PS_GetCustomization then
-        mods = PS_GetCustomization(ply, self.ID)
-    end
-
-    -- Only persist when there is actually something to persist, or an item equipped before it
-    -- was ever customised would write an empty table over stored data.
-    if mods then
-        self:ApplyAccessorySettings(ply, mods)
-        if PS_SetCustomization then PS_SetCustomization(ply, self.ID, mods) end
-    end
-
-    -- The PS_AccessoryCustomization_Update broadcast that was here is gone. PS:ApplyAppearance
-    -- sends the whole visible set in one bit-packed message instead of one untyped table per
-    -- item per equip.
 end
 
 function BASE:OnHolster(ply)
@@ -170,18 +164,10 @@ function BASE:ModifyClientsideModel(ply, model, pos, ang, modifications)
 end
 
 function BASE:OnModify(ply, modifications)
-    if SERVER then
-        local custom = PS_GetCustomization and PS_GetCustomization(ply, self.ID)
-        local modsToSave = modifications ~= nil and modifications or custom
-        if modsToSave then
-            self:ApplyAccessorySettings(ply, modsToSave)
-            if PS_SetCustomization then PS_SetCustomization(ply, self.ID, modsToSave) end
-
-            -- No apply and no broadcast here. PS_ModifyItem is this function's only caller and
-            -- it applies once afterwards, which re-derives from the store this just wrote and
-            -- tells everyone the whole set in one message. Applying here as well made it twice.
-        end
-    end
+    -- Nothing saved here on the server. PS_ModifyItem, the only caller, has already saved the
+    -- merged settings before calling this, and applies the appearance afterwards. This used to
+    -- save again, from a lookup that falls back to the item's defaults -- the same freeze as the
+    -- old OnEquip (see above).
     if CLIENT then
         if IsValid(ply) then self:ApplyAccessorySettings(ply, modifications) end
     end

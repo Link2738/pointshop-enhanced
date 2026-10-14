@@ -377,6 +377,14 @@ net.Receive("PS_ItemCustomization_Update", function(len, ply)
     if itemType == "accessory" or itemType == "playermodel" then
         PS_SetCustomization(ply, itemID, mods)
 
+        -- The owner's copy of their own settings, kept exact. PS_SetCustomization updated
+        -- PS_Items[id].Modifiers on the server, but the client only learns of it through an
+        -- inventory delta, and this path sent none -- so a loadout saved afterwards could not
+        -- tell the player's own settings from the item's defaults. One small packed message.
+        if ply.PS_Items and ply.PS_Items[itemID] then
+            ply:PS_SendItemDelta(PS_DELTA_UPDATE, itemID)
+        end
+
         PS:ApplyAppearance(ply)
 
         if PS and PS.Notify then

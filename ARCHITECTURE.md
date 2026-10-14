@@ -551,8 +551,11 @@ appearance items: `ApplyAppearance` → `notify.holstered_item` (and `notify.loa
 equip) → `PS_ItemUpdated (HOLSTER)`, save,
 delta.
 
-The accessory base's `OnEquip` writes the item's settings (its own, or the defaults) into
-`ps_customization` on first equip.
+Equipping saves no settings. A player's row in `ps_customization` only ever holds settings they
+chose: Apply in the customization panel (8.8), or settings staged before buying (8.5). An item
+they never customized has no row and is drawn with the current defaults (owner override, else the
+item file), so an owner's later tuning reaches everyone who has not customized it. A loadout
+saved by the client likewise records only the player's own settings for each accessory (8.9).
 
 ### 8.7 Sell
 
