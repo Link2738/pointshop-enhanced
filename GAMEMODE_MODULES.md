@@ -156,6 +156,12 @@ of it, so they still apply to gamemodes without a module.
 Return `false` to refuse when the shop would allow, or `true` to allow when it would refuse. A
 refusal shows the player the usual "not allowed right now" notification.
 
+`CanAct` is only asked about things the **player** does: buy, sell, equip, holster, modify, and
+putting on a loadout. It is not asked when the shop gives a player what they already have (on
+spawn, after a team change, or when re-checking a loadout they are wearing). Those use the
+shop's own rule. So a gamemode that refuses shop use during its intro does not strip anybody's
+items when they spawn into it.
+
 ### `Ready`: when to apply the look
 
 This one is a signal rather than a question. The shop must apply a player's appearance after
@@ -243,6 +249,7 @@ answer, except the two `Collect` hooks, which take an `add` callback.
 | `PS_ItemSold` | server | `ply, item_id` |
 | `PS_ItemUpdated` | server | `ply, item_id, kind` (`PS_ITEM_EQUIP`, `PS_ITEM_HOLSTER`, or `PS_ITEM_MODIFY` plus the modifications) |
 | `PS_GamemodePlayerColor` | server | `ply, useColor2`. Fired instead of painting when `playerColor = "gamemode"`. |
+| `PS_AppearanceApplied` | server | `ply, modelChanged`. After every appearance apply. `SetModel` resets state a gamemode may own (model scale, for one); restore it here when `modelChanged` is true. |
 | `PS_PostClientsideModelInit` | client | `model, item_id, ply` |
 | `PS_CollectAppearanceProviders` | client | `add(provider)` |
 | `PS_CollectOwnerTools` | client | `add(name, openFunction)` |
@@ -329,6 +336,21 @@ an equip. Today a 1.5-second timer after every holster waits to see whether an e
 before cancelling the full-round bonus. Instead, the gamemode notes the holster time, and when
 an equip arrives it checks the gap: under 1.5 seconds counts as one continuous trail. Same
 behaviour, and no timer.
+
+## Build progress
+
+Updated as each piece lands, so work can resume after an interruption.
+
+- [x] **Stage 1 (shop):** `_standard.lua`; loader with lookup order and merge (`sh_gamemodes.lua`);
+  module check sent to clients; seam runner `PS:Seam`; message registration; read API
+  (`sh_api.lua`); `PS:PlayerReady` extracted from the spawn timer.
+- [x] **Stage 2 (shop):** `CanAct` (`PS_CanPerformAction`), `Ready` (`PS_PlayerSpawn` /
+  `PS:PlayerReady`) and `Wear` (`PickModel` in `sv_appearance.lua`) routed through seams. The
+  spawn path uses the shop's own silent rule, not `CanAct`.
+- [ ] **Stage 3 (gamemodes):** `pointshop.lua` in Bear Hunt, Hide and Seek and Murder.
+- [ ] **Stage 4 (gamemodes):** read API in place of inventory loops; ModelFix and
+  `_PS_ActivePlayerModel` gone; announcements, round text and trail risk moved in.
+- [ ] **Stage 5 (shop):** delete what moved.
 
 ## Building it, in one pass
 

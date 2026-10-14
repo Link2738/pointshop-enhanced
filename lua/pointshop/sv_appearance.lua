@@ -96,8 +96,40 @@ end
 -- Sorted by id, so a player with two equally valid models gets the same one every time. Raw
 -- pairs() order is stable within a session and not across them, which is how the same player
 -- used to spawn as a different model after a map change.
+-- Picks the one playermodel to wear from the candidates, in order.
+--
+-- The shop's pick is the first one team gating allows. It is offered to the gamemode's Wear
+-- seam, which normally agrees and says nothing. It answers only when the pick does not line up
+-- with what it knows: another candidate's ID to wear that instead, or false for no shop model,
+-- which hands the player back to the gamemode's own model (see ClearModel).
+local function PickModel(ply, candidates)
+	local proposed
+	for _, entry in ipairs(candidates) do
+		if PS:CanEquipForTeam(ply, PS.Items[entry.id]) then proposed = entry break end
+	end
+
+	local ids = {}
+	for i, entry in ipairs(candidates) do ids[i] = entry.id end
+
+	local proposedId = proposed and proposed.id or nil
+	local answer = PS:Seam("Wear", proposedId, ply, proposedId, ids)
+
+	if answer == false then return nil end
+	if answer == proposedId then return proposed end
+
+	for _, entry in ipairs(candidates) do
+		if entry.id == answer then return entry end
+	end
+
+	-- Not one of the player's equipped models. The gamemode cannot hand out models the player
+	-- does not have, so the shop's pick stands.
+	ErrorNoHalt(string.format("[PointShop] Wear seam answered '%s' for %s, which is not one of their equipped models.\n",
+		tostring(answer), ply:Nick()))
+	return proposed
+end
+
 function PS:AppearanceSet(ply)
-	local accessories, model = {}, nil
+	local accessories, models = {}, {}
 
 	local current = overlay[ply]
 
@@ -107,14 +139,14 @@ function PS:AppearanceSet(ply)
 			local ITEM = PS.Items[entry.id]
 			if ITEM then
 				if PS.IsPlayermodelItem(ITEM) then
-					if not model and PS:CanEquipForTeam(ply, ITEM) then model = entry end
+					models[#models + 1] = entry
 				else
 					accessories[#accessories + 1] = entry
 				end
 			end
 		end
 
-		return accessories, model
+		return accessories, PickModel(ply, models)
 	end
 
 	local ids = {}
@@ -137,13 +169,13 @@ function PS:AppearanceSet(ply)
 		if PS.IsPlayermodelItem(ITEM) then
 			-- Team gating decides which model, not whether the player owns it. A model
 			-- equipped for the other side stays equipped and simply is not the one worn.
-			if not model and PS:CanEquipForTeam(ply, ITEM) then model = entry end
+			models[#models + 1] = entry
 		else
 			accessories[#accessories + 1] = entry
 		end
 	end
 
-	return accessories, model
+	return accessories, PickModel(ply, models)
 end
 
 -- ============================================================================
@@ -216,6 +248,7 @@ end
 function PS:ApplyAppearance(ply)
 	if not IsValid(ply) or not ply:IsPlayer() then return end
 
+	local modelBefore = ply:GetModel()
 	local accessories, model = PS:AppearanceSet(ply)
 
 	local want = {}
@@ -252,6 +285,11 @@ function PS:ApplyAppearance(ply)
 	ply._PS_Shown = want
 
 	Sync(ply, accessories)
+
+	-- After every apply, with whether the model itself changed. SetModel resets state the
+	-- gamemode may own, such as model scale; this is where it puts that back, once, instead of
+	-- polling the model afterwards.
+	hook.Run("PS_AppearanceApplied", ply, ply:GetModel() ~= modelBefore)
 end
 
 -- ============================================================================

@@ -168,7 +168,10 @@ local MAX_ITEMS = 24
 -- (PS_CanEquipItem). Over the set: do the category and slot limits still hold once everything
 -- in it is counted -- which is a question about the loadout, not about what the player has on,
 -- so it cannot be answered by the per-item check.
-local function Filter(ply, requested)
+--
+-- `worn` when re-checking a loadout already on (see PS_CanEquipItem), rather than one the
+-- player is asking to put on.
+local function Filter(ply, requested, worn)
 	local accepted, refused = {}, {}
 
 	local perCategory, perSlot = {}, {}
@@ -177,7 +180,7 @@ local function Filter(ply, requested)
 		local id = entry.id
 		local ITEM = PS.Items[id]
 
-		local ok, reason = ply:PS_CanEquipItem(id)
+		local ok, reason = ply:PS_CanEquipItem(id, worn)
 
 		-- Refused before anything else is asked. A loadout is an appearance, and a weapon,
 		-- powerup or trail in one is not a thing this server declined to give you -- it is a
@@ -274,7 +277,7 @@ function PS:RevalidateOverlay(ply)
 	if not ply:Alive() then return end
 	if ply.IsSpec and ply:IsSpec() then return end
 
-	local accepted, refused = Filter(ply, current)
+	local accepted, refused = Filter(ply, current, true)
 	if #refused == 0 then return end
 
 	-- Nothing survived, so there is no outfit left to show.

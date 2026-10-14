@@ -453,10 +453,10 @@ end
 function PS:Initialize()
 	if SERVER then self:LoadDataProvider() end
 
-	-- Before LoadItems, not after: the profile decides which category folders are loaded
-	-- at all, and a category skipped here never registers its items rather than
+	-- Before LoadItems, not after: the gamemode module decides which category folders are
+	-- loaded at all, and a category skipped here never registers its items rather than
 	-- registering them and hiding them afterwards.
-	self:LoadGamemodeProfile()
+	self:LoadGamemodeModule()
 
 	self:LoadItems()
 	self:BuildItemIndex()
@@ -548,6 +548,8 @@ function PS:LoadItems()
 					-- orphans that item's saved data.
 					ITEM.ID = string.gsub(string.lower(name), '%.lua$', '')
 					ITEM.Category = CATEGORY.Name
+					-- The folder, which is what modules name categories by (PS:ItemInfo).
+					ITEM.Folder = category
 					ITEM.Price = 0
 					
 					-- model and material are missing but there's no way around it, there's a check below anyway

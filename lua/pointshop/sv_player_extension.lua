@@ -66,8 +66,18 @@ function Player:PS_ResolvePlayerModel()
 	return self._PS_ShownModel ~= nil
 end
 
+-- The shop's own rule: spectators and the dead cannot use the shop, unless the item is
+-- flagged Except. Silent. PS_CanPerformAction offers it to the gamemode's CanAct seam.
+local function ShopAllows(ply, ITEM)
+	if ITEM and ITEM.Except then return true end
+	if ply.IsSpec and ply:IsSpec() then return false end
+	return ply:Alive()
+end
+
 function Player:PS_PlayerSpawn()
-	if not self:PS_CanPerformAction() then return end
+	-- The shop's own rule, not the CanAct seam: spawning is not something the player does,
+	-- and a spawning spectator used to be told "not allowed right now" for it.
+	if not ShopAllows(self) then return end
 
 	-- TTT ( and others ) Fix
 	if TEAM_SPECTATOR ~= nil and self:Team() == TEAM_SPECTATOR then return end
@@ -77,34 +87,53 @@ function Player:PS_PlayerSpawn()
 	-- https://github.com/mechanicalmind/murder/blob/master/gamemode/sv_spectate.lua#L15
 	if self.Spectating then return end
 
-	timer.Simple(1, function()
-		if !IsValid(self) then return end
+	-- A gamemode with readySignal set calls PS:PlayerReady itself, at the end of its own spawn
+	-- setup, so there is no race to win. Everyone else gets the old one-second wait.
+	if PS:UsesReadySignal() then return end
 
-		for item_id, item in pairs(self.PS_Items) do
-			local ITEM = PS.Items[item_id]
+	timer.Simple(1, function() PS:PlayerReady(self) end)
+end
 
-			-- An item deleted from the server while a player still owns it leaves ITEM
-			-- nil. Without this the next line errors and aborts the WHOLE loop, so one
-			-- stale entry means the player spawns with nothing equipped at all.
-			--
-			-- Appearance items are skipped: their OnEquip persists and nothing else, and
-			-- what they look like is decided in one pass below. This loop is for the items
-			-- whose equip hook IS their mechanism -- a weapon gives itself, a powerup
-			-- shrinks the player, a trail attaches itself.
-			if ITEM and item.Equipped and not PS.IsLoadoutItem(ITEM) then
-				local mods = LoadModifiers(self, item_id, item)
-				-- Guarded: one broken item must not stop the rest of the loop.
-				PS:RunItemHook(ITEM, ITEM.OnSpawn and "OnSpawn" or "OnEquip", self, mods)
-			end
+-- Gives a player everything they have equipped: each item that works through its own equip
+-- hook (a weapon gives itself, a powerup shrinks the player, a trail attaches itself), then
+-- the appearance in one pass.
+--
+-- Called one second after spawn, or by the gamemode when its module sets readySignal. Safe to
+-- call at any time and more than once: weapons are not given twice, trails replace
+-- themselves, and the appearance is re-derived rather than layered.
+function PS:PlayerReady(ply)
+	if not IsValid(ply) or not ply.PS_Items then return end
+
+	-- A loadout worn as a victim must not stay on as a bear just by outlasting the check that
+	-- let it on: after a team change, items legal for the old team may not be for the new one.
+	if PS.RevalidateOverlay then PS:RevalidateOverlay(ply) end
+
+	-- The appearance FIRST, then the items. Putting a shop model on calls SetModel, which
+	-- resets model scale; a powerup that shrinks the player and ran first was undone by it
+	-- whenever the model changed.
+	--
+	-- Not cleared first, deliberately. The respawn reset the CHARACTER, not the clientside
+	-- accessory models, which are separate entities that survive it -- so throwing the
+	-- shown-set away would lose the only record of what still needs removing, and buy
+	-- nothing: everything wanted is re-applied unconditionally anyway, which is what puts
+	-- the model, skin, bodygroups and colour back after the gamemode's reset.
+	PS:ApplyAppearance(ply)
+
+	for item_id, item in pairs(ply.PS_Items) do
+		local ITEM = PS.Items[item_id]
+
+		-- An item deleted from the server while a player still owns it leaves ITEM
+		-- nil. Without this the next line errors and aborts the WHOLE loop, so one
+		-- stale entry means the player spawns with nothing equipped at all.
+		--
+		-- Appearance items are skipped: their OnEquip persists and nothing else, and
+		-- what they look like was decided in one pass above.
+		if ITEM and item.Equipped and not PS.IsLoadoutItem(ITEM) then
+			local mods = LoadModifiers(ply, item_id, item)
+			-- Guarded: one broken item must not stop the rest of the loop.
+			PS:RunItemHook(ITEM, ITEM.OnSpawn and "OnSpawn" or "OnEquip", ply, mods)
 		end
-
-		-- Not cleared first, deliberately. The respawn reset the CHARACTER, not the clientside
-		-- accessory models, which are separate entities that survive it -- so throwing the
-		-- shown-set away would lose the only record of what still needs removing, and buy
-		-- nothing: everything wanted is re-applied unconditionally anyway, which is what puts
-		-- the model, skin, bodygroups and colour back after the gamemode's reset.
-		PS:ApplyAppearance(self)
-	end)
+	end
 end
 
 function Player:PS_PlayerDeath()
@@ -239,14 +268,14 @@ function Player:PS_LoadData()
 	end)
 end
 
+-- Can this player buy, sell, equip or holster right now?
+--
+-- The shop's rule, offered to the gamemode's CanAct seam, which only answers when it knows
+-- better (Murder: nobody shops during the intro). Tells the player when the answer is no.
 function Player:PS_CanPerformAction(itemname)
-	local allowed = true
-	local itemexcept = false
-	if itemname and PS.Items[itemname] then itemexcept = PS.Items[itemname].Except end
-
-	if (self.IsSpec and self:IsSpec()) and not itemexcept then allowed = false end
-	if not self:Alive() and not itemexcept then allowed = false end
-
+	local ITEM = itemname and PS.Items[itemname] or nil
+	local proposed = ShopAllows(self, ITEM)
+	local allowed = PS:Seam("CanAct", proposed, self, ITEM, proposed) and true or false
 
 	if not allowed then
 		self:PS_NotifyMsg("notify.not_allowed_now")
@@ -584,14 +613,23 @@ end
 --
 -- Extracted so there is one implementation. Three hand-rolled copies of a team check had
 -- already drifted apart elsewhere in this addon before anyone noticed.
-function Player:PS_CanEquipItem(item_id)
+-- `worn` is for re-checking something the player already has on (a loadout after a team
+-- change or a respawn). That is not the player doing anything, so it uses the shop's own
+-- silent rule rather than the gamemode's CanAct seam: a gamemode refusing shop use during its
+-- intro must not strip the outfit of everyone who spawns into it.
+function Player:PS_CanEquipItem(item_id, worn)
 	-- Buy and sell already gate on this; equip/holster/modify didn't, and they all reach
 	-- the provider's save path. Acting before the load callback returns means writing
 	-- against an inventory that isn't populated yet.
 	if not self.PS_DataLoaded then return false, 'Your inventory has not finished loading.' end
 	if not PS.Items[item_id] then return false, 'That item does not exist.' end
 	if not self:PS_HasItem(item_id) then return false, 'You do not own that item.' end
-	if not self:PS_CanPerformAction(item_id) then return false, 'You cannot do that right now.' end
+
+	if worn then
+		if not ShopAllows(self, PS.Items[item_id]) then return false, 'You cannot do that right now.' end
+	elseif not self:PS_CanPerformAction(item_id) then
+		return false, 'You cannot do that right now.'
+	end
 
 	local ITEM = PS.Items[item_id]
 
@@ -947,6 +985,10 @@ end
 -- initial load, an explicit client re-request, and the admin clear command.
 -- Single-item changes go through PS_SendItemDelta instead — see below.
 function Player:PS_SendItems()
+	-- Every inventory change is sent from here or PS_SendItemDelta, so this is where the read
+	-- API's per-player index is dropped (sh_api.lua).
+	PS:InvalidatePlayerIndex(self)
+
 	-- EntIndex accompanies the entity because this fires ~0.1s after the player's data
 	-- loads, which is right on the boundary of the entity being networked to the client.
 	-- Confirmed in a live dump: the join sync arrived the same second as InitPostEntity
@@ -971,6 +1013,8 @@ end
 -- op is one of PS_DELTA_ADD / PS_DELTA_REMOVE / PS_DELTA_UPDATE (sh_item_delta.lua).
 function Player:PS_SendItemDelta(op, item_id)
 	if not item_id then return end
+
+	PS:InvalidatePlayerIndex(self)
 
 	local entry = self.PS_Items and self.PS_Items[item_id]
 
@@ -1093,28 +1137,22 @@ end)
 --
 -- Still delayed a tick: SetTeam fires this before the rest of the team change has settled,
 -- and CanEquipForTeam reads ply:Team().
+--
+-- A gamemode with readySignal set respawns or otherwise readies the player itself on a team
+-- change and calls PS:PlayerReady when it is done, so there is nothing to time here.
 hook.Add("OnPlayerChangedTeam", "PS_AppearanceTeamChange", function(ply, oldTeam, newTeam)
+	if PS:UsesReadySignal() then return end
 	if not IsValid(ply) or not ply.PS_Items or not ply:Alive() then return end
 
 	timer.Simple(0.1, function()
 		if not IsValid(ply) or not ply:Alive() then return end
 
-		if PS.RevalidateOverlay then PS:RevalidateOverlay(ply) end
-
-		local applied = ply:PS_ResolvePlayerModel()
-
-		for item_id, item in pairs(ply.PS_Items) do
-			local ITEM = PS.Items[item_id]
-			if ITEM and item.Equipped and not PS.IsLoadoutItem(ITEM) then
-				local mods = LoadModifiers(ply, item_id, item)
-				PS:RunItemHook(ITEM, ITEM.OnSpawn and "OnSpawn" or "OnEquip", ply, mods)
-			end
-		end
+		PS:PlayerReady(ply)
 
 		if PS.Config.Debug then
 			print(string.format("[PS] Team change %d -> %d for %s: %s",
 				oldTeam, newTeam, ply:Nick(),
-				applied and "applied a shop model" or "handed back to the gamemode"))
+				ply._PS_ShownModel and "applied a shop model" or "handed back to the gamemode"))
 		end
 	end)
 end)

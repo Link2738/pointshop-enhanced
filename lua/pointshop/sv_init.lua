@@ -8,6 +8,9 @@ include "sh_init.lua"
 -- After sh_init, which is what creates PS. This file hangs its accessors off it.
 include "sh_gamemodes.lua"
 
+-- The read API gamemodes use instead of the shop's internals (GAMEMODE_MODULES.md).
+include "sh_api.lua"
+
 -- Canonical form and hashing for the theme, shared with the client so both sides agree on
 -- what a given theme hashes to.
 include "sh_theme_sync.lua"
