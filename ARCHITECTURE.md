@@ -33,11 +33,7 @@ Paths are relative to `lua/` unless they say otherwise.
 ```
 lua/
   autorun/
-    pointshop.lua                    entry point, both realms
-    ps_backend_unified.lua           customization net handlers and the sanitizer (both realms)
-    ps_client_accessory.lua          client: other players' accessory settings
-    server/ps_accessory_customization_autorun.lua   loads storage, owner defaults, removal queue
-    client/ps_customization_panels.lua              loads the same on the client, plus two panels
+    pointshop.lua                    entry point, both realms; the shop's only autorun file
   pointshop/
     sv_init.lua / cl_init.lua        realm entry points and include chains
     sh_init.lua                      PS table, item loading, colour rule, team gating
@@ -56,6 +52,9 @@ lua/
     cl_player_extension.lua          client requests, clientside accessory models, colour on models
     sv_appearance.lua                what a player looks like, and applying it
     sv_loadout.lua / cl_loadout.lua  loadouts
+    sv_customization.lua             customization sanitizer, ownership check, request and apply handlers
+    cl_customization.lua             client: request an item's settings, send them on Apply
+    cl_accessory_sync.lua            client: other players' accessory settings
     ps_backend_storage.lua           ps_customization table and its cache
     ps_item_defaults.lua             owner-set default item settings
     ps_removal_queue.lua             owner marks items for deletion
@@ -78,34 +77,39 @@ at load time.
 
 ### Server
 
-1. `autorun/pointshop.lua` sends client files with `AddCSLuaFile`, then `include`s
-   `pointshop/sv_init.lua`.
+`autorun/pointshop.lua` is the shop's only autorun file. Every other file is included from
+`sv_init.lua` or `cl_init.lua` in the order written there, and client files are sent by
+`sv_manifest.lua`.
+
+1. `autorun/pointshop.lua` sends itself to clients and `include`s `pointshop/sv_init.lua`.
 2. `sv_init.lua` includes, in this order: `sh_init` (which itself includes `sh_config`,
    `sh_player_extension`, `sh_item_delta`, `sh_net_strings`), `sh_gamemodes`, `sh_api`,
    `sh_theme_sync`, `sv_notify`, `sv_points`, `sv_sync`, `sv_inventory`, `sv_equip`,
-   `sv_lifecycle`, `sv_appearance`, `sv_manifest`, `sv_theme`,
-   `sv_loadout`, `sv_movement`. It then registers the core net messages and hooks.
+   `sv_lifecycle`, `ps_backend_storage`, `ps_item_defaults`, `ps_removal_queue`,
+   `sv_customization`, `sv_appearance`, `sv_manifest`, `sv_theme`, `sv_loadout`,
+   `sv_movement`. It then registers its own net messages and hooks.
 3. `autorun/pointshop.lua` calls `PS:Initialize()`:
    1. `PS:LoadDataProvider()` loads `providers/<PS.Config.DataProvider>.lua` into
       `PS.DataProvider`.
    2. `PS:LoadGamemodeModule()` (section 10).
    3. `PS:LoadItems()` (section 5).
    4. `PS:BuildItemIndex()` (section 6.1).
-4. The other autorun files run in name order. `ps_backend_unified.lua` registers the
-   customization handlers. `autorun/server/ps_accessory_customization_autorun.lua` includes
-   `ps_backend_storage`, `ps_item_defaults` and `ps_removal_queue`.
-5. The gamemode loads.
-6. `Initialize` hook: owner defaults, removal queue and server theme load from disk.
-7. `InitPostEntity` hook: orphaned customization rows are purged (section 4.2); movement
+4. The gamemode loads.
+5. `Initialize` hook: owner defaults, removal queue and server theme load from disk.
+6. `InitPostEntity` hook: orphaned customization rows are purged (section 4.2); movement
    values load and apply.
+
+Nothing included in step 2 uses items or the gamemode at load time; they only define
+functions and register handlers and hooks.
 
 ### Client
 
 The same shape: `autorun/pointshop.lua` includes `pointshop/cl_init.lua`, which includes
 `sh_init`, `sh_gamemodes`, `sh_api`, `sh_theme_sync`, `cl_player_extension`, the theme files,
-`cl_ui`, `cl_loadout`, `cl_movement` and the panels, then `PS:Initialize()` runs the module
-loader, item loading and item index build. `autorun/client/ps_customization_panels.lua`
-includes owner defaults, the removal queue and the customization panels.
+`cl_ui`, `cl_loadout`, `cl_movement`, `ps_item_defaults`, `ps_removal_queue`,
+`cl_customization`, `cl_accessory_sync` and the panels (including the customization and owner
+defaults panels), then `PS:Initialize()` runs the module loader, item loading and item index
+build.
 
 The client builds its own item index at start-up and replaces it with the server's when
 `PS_ItemIndex` arrives (section 6.1).
@@ -554,6 +558,12 @@ The accessory base's `OnEquip` writes the item's settings (its own, or the defau
 
 1. The panel sends `PS_ItemCustomization_Request` and loads the reply into its controls.
 2. While the player adjusts, previews are applied to the local player only. Nothing is sent.
+   Skin and bodygroups are networked entity state, so the server's values would overwrite a
+   client-side change on the next update. The skin and bodygroups the player has changed are
+   therefore set again in a `PrePlayerDraw` hook each frame while previewing
+   (`DPointShopItemCustomization.lua`, "preview override"). The hook exists only while there
+   are changes, and is held 2 s after Apply so the old look does not flash back before the
+   server's values arrive.
 3. Apply sends `PS_ItemCustomization_Update` (C→S). The server checks size, rate and ownership
    (`PlayerOwnsItem`: owned, or free, or admin-only for an admin-tab player), sanitizes (13.2),
    and refuses if the client sent data and none survived. Then:
@@ -801,7 +811,7 @@ The client hides controls it cannot use, but the server checks again every time.
 
 ### 13.2 Sanitizer
 
-`PS_SanitizeCustomizationData(mods, type, ITEM)` (`ps_backend_unified.lua`) normalises legacy
+`PS_SanitizeCustomizationData(mods, type, ITEM)` (`sv_customization.lua`) normalises legacy
 shapes, then copies only known fields. Every number must be finite (not NaN or infinity), or the
 default is used.
 
@@ -818,7 +828,7 @@ default is used.
 | trail | `color` | each channel 0 to 255 |
 
 A second layer of finite checks sits where values reach the engine on clients: accessory scale,
-offset, angle and colour in the accessory base and `ps_client_accessory.lua`, player colour in
+offset, angle and colour in the accessory base and `cl_accessory_sync.lua`, player colour in
 `ReadRGB`, accessory colour in `CopyColor`.
 
 ### 13.3 Limits

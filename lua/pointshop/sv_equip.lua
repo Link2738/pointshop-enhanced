@@ -409,7 +409,7 @@ end)
 --
 -- PointShop 1's modify endpoint. Its only sender was PS:SendModifications, which existed only
 -- to serve the colour chooser -- all three are gone, and customization goes through
--- PS_ItemCustomization_Update in ps_backend_unified.lua instead.
+-- PS_ItemCustomization_Update in sv_customization.lua instead.
 --
--- The METHOD Player:PS_ModifyItem stays: ps_backend_unified calls it for trails. Only the way
+-- The METHOD Player:PS_ModifyItem stays: sv_customization.lua calls it for trails. Only the way
 -- in from the network is gone, so a client can no longer reach it directly at all.

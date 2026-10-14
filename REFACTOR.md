@@ -35,7 +35,7 @@ work can resume after an interruption. Agreed 2026-10-14.
   Also moved out of the shop before this stage: `sh_vape_medicinal_patch.lua`, to
   `addons/server_misc` (done).
 
-- [ ] **2. Autorun into the include chain.** `ps_backend_unified.lua` becomes
+- [x] **2. Autorun into the include chain.** `ps_backend_unified.lua` becomes
   `sv_customization.lua` plus a client half; `ps_client_accessory.lua` becomes
   `cl_accessory_sync.lua`; the two small autorun loaders become plain includes. Only
   `autorun/pointshop.lua` stays in autorun.
@@ -78,3 +78,14 @@ work can resume after an interruption. Agreed 2026-10-14.
   `PS._internal.ShopAllows` for the spawn path. Net handlers and registrations moved out of
   `sv_init.lua` into the file they belong to; handlers now call `PS.RateLimit` (same function
   as the old local). Comments and `ARCHITECTURE.md` updated.
+- 2026-10-14: stage 2 built and tested in game. `autorun/ps_backend_unified.lua` split
+  into `sv_customization.lua` and `cl_customization.lua`; `autorun/ps_client_accessory.lua`
+  became `cl_accessory_sync.lua` (whitespace-only change: the realm `if` block's indent
+  removed). The two small autorun loaders are gone; their includes are in `sv_init.lua` and
+  `cl_init.lua`, their `AddCSLuaFile`s in `sv_manifest.lua`. Checked first: none of the moved
+  files uses items or the gamemode at load time, so loading them before `PS:Initialize` only
+  changes the order. `autorun/pointshop.lua` is now the only autorun file.
+- 2026-10-14: fixed alongside stage 2 (found while testing it): playermodel skin and bodygroup
+  previews were overwritten by the server's networked values and only showed after Apply. The
+  customization panel now re-applies the player's changed values in a PrePlayerDraw hook while
+  previewing. A consequence of H3 (server previews removed), not of the refactor.

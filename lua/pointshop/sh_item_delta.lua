@@ -129,7 +129,7 @@ function PS_WriteModifiers(mods)
 		if bit.band(extFlags, EXT_BODYGROUPS) ~= 0 then
 			-- Count entries, write count + key/value pairs (both small ints).
 			-- Count is 6 bits, not 5: bodygroup IDs are 0-31, so there can be 32 of them,
-			-- and the sanitizer in ps_backend_unified.lua permits exactly 32. A 5-bit
+			-- and the sanitizer in sv_customization.lua permits exactly 32. A 5-bit
 			-- count caps at 31 and would silently truncate, desyncing the whole net
 			-- stream and corrupting every field read after it.
 			local count = 0

@@ -109,8 +109,8 @@ net.Receive("PS_Theme_SetDefault", function(_, ply)
 	-- why it is not ply:IsSuperAdmin(): other ULX ranks commonly inherit superadmin, which
 	-- would widen this below owner without anyone noticing.
 	--
-	-- Tested for existence first. ps_item_defaults.lua loads from lua/autorun/server/, so
-	-- after this file; if it ever fails to load at all, the correct behaviour is to refuse
+	-- Tested for existence first. ps_item_defaults.lua is included before this file
+	-- (sv_init.lua); if it ever fails to load at all, the correct behaviour is to refuse
 	-- every request rather than to error out of the handler and leave the outcome unclear.
 	if not PS_IsItemDefaultOwner then return end
 	if not PS_IsItemDefaultOwner(ply) then return end

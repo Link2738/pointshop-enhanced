@@ -1,25 +1,19 @@
-if SERVER then 
-	-- Send client files
+-- The PointShop's only autorun file. Everything else is included from pointshop/sv_init.lua or
+-- pointshop/cl_init.lua, in an order written down there, rather than from autorun in whatever
+-- order GMod reaches the files. Client files are sent by pointshop/sv_manifest.lua.
+
+if SERVER then
 	AddCSLuaFile()
-	AddCSLuaFile("autorun/ps_client_accessory.lua")
-	AddCSLuaFile("autorun/ps_backend_unified.lua")
-	AddCSLuaFile("autorun/client/ps_customization_panels.lua")
-	AddCSLuaFile("pointshop/vgui/DPointShopItemCustomization.lua")
-	
-	-- Load server files
+
 	include("pointshop/sv_init.lua")
 	print("[PointShop] Server initializing...")
 	PS:Initialize()
 	print("[PointShop] Server initialized. Loaded " .. table.Count(PS.Items) .. " items in " .. table.Count(PS.Categories) .. " categories.")
 end
 
-if CLIENT then 
+if CLIENT then
 	include("pointshop/cl_init.lua")
 	print("[PointShop] Client initializing...")
 	PS:Initialize()
 	print("[PointShop] Client initialized. " .. table.Count(PS.Items) .. " items available.")
 end
-
-
-
-

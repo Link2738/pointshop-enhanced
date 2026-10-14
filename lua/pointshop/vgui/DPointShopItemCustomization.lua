@@ -13,6 +13,59 @@ local PANEL = {}
 PS_PendingCustomizationData = PS_PendingCustomizationData or {}
 
 -- ============================================================================
+-- PREVIEW OVERRIDE
+-- ============================================================================
+--
+-- Previewing a playermodel's skin and bodygroups is client-only: the server hears nothing until
+-- Apply. But skin and bodygroups are networked on the player entity, so a client-side SetSkin or
+-- SetBodygroup is overwritten by the server's values on the next update, and the preview never
+-- stayed on screen. It only appeared after Apply, once the server had the new values.
+--
+-- So the values the player has actually changed are set again on the local player right before
+-- it is drawn, every frame while there are any. Only those: values the panel merely loaded are
+-- the server's own and need nothing.
+--
+-- The hook exists only while there is something to apply, so it costs nothing the rest of the
+-- time, and it only ever touches the local player.
+local previewOverride = nil   -- { skin = n or nil, bodygroups = { [id] = value } }
+
+local function ApplyPreviewOverride(ply)
+    if ply ~= LocalPlayer() or not previewOverride then return end
+    if previewOverride.skin then ply:SetSkin(previewOverride.skin) end
+    for id, val in pairs(previewOverride.bodygroups) do ply:SetBodygroup(id, val) end
+end
+
+local function SetPreviewOverride(kind, id, val)
+    if not previewOverride then
+        previewOverride = { bodygroups = {} }
+        hook.Add("PrePlayerDraw", "PS_CustomizationPreviewOverride", ApplyPreviewOverride)
+    end
+    timer.Remove("PS_CustomizationPreviewOverride")
+
+    if kind == "skin" then
+        previewOverride.skin = val
+    else
+        previewOverride.bodygroups[id] = val
+    end
+end
+
+-- Drops the override. After Apply it is held a moment longer (keepFor seconds), so the player
+-- does not flash back to the old look in the gap before the server's new values arrive.
+local function ClearPreviewOverride(keepFor)
+    local function Clear()
+        previewOverride = nil
+        hook.Remove("PrePlayerDraw", "PS_CustomizationPreviewOverride")
+    end
+
+    if keepFor and keepFor > 0 and previewOverride then
+        timer.Create("PS_CustomizationPreviewOverride", keepFor, 1, Clear)
+    else
+        timer.Remove("PS_CustomizationPreviewOverride")
+        Clear()
+    end
+end
+
+-- ============================================================================
 -- HELPER FUNCTIONS
 -- ============================================================================
 
@@ -751,6 +804,7 @@ function PANEL:_BuildBodygroupButtons(ent)
 
             btn.DoClick = function()
                 self._skinValue = val
+                SetPreviewOverride("skin", nil, val)
                 local ply = LocalPlayer()
                 if IsValid(ply) then
                     ply:SetSkin(val)
@@ -805,7 +859,8 @@ function PANEL:_BuildBodygroupButtons(ent)
                 btn.DoClick = function()
                     -- Update stored value
                     self._bodygroupValues[bgID] = val
-                    
+                    SetPreviewOverride("bodygroup", bgID, val)
+
                     -- Apply to player immediately
                     local ply = LocalPlayer()
                     if IsValid(ply) then
@@ -1144,6 +1199,7 @@ function PANEL:ResetPlayermodel()
 
     -- Skin
     self._skinValue = defaults.skin
+    SetPreviewOverride("skin", nil, defaults.skin)
     if IsValid(ply) then ply:SetSkin(defaults.skin) end
     self:UpdateSkinButtonVisuals()
 
@@ -1152,6 +1208,7 @@ function PANEL:ResetPlayermodel()
         for bgID in pairs(self.bodygroupButtons) do
             local val = defaults.bodygroups[bgID] or 0
             self._bodygroupValues[bgID] = val
+            SetPreviewOverride("bodygroup", bgID, val)
             if IsValid(ply) then
                 ply:SetBodygroup(bgID, val)
                 ply:InvalidateBoneCache()
@@ -1320,7 +1377,11 @@ function PANEL:DisablePreview(restoreAccessories)
     if not self.previewEnabled then return end
     
     self.previewEnabled = false
-    
+
+    -- Applying: hold the previewed values until the server's arrive. Cancelling: drop them now,
+    -- and the originals are put back below.
+    ClearPreviewOverride(self._applyingChanges and 2 or 0)
+
     local ply = LocalPlayer()
     if not IsValid(ply) then return end
     

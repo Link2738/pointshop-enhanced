@@ -48,6 +48,14 @@ include "cl_ui.lua"
 include "cl_loadout.lua"
 include "cl_movement.lua"
 
+-- Item settings. These loaded from lua/autorun/ (and autorun/client/) until the refactor, after
+-- PS:Initialize and in whatever order autorun reached them. Nothing in them runs at load time
+-- beyond defining functions and receivers, so loading them here only fixes the order.
+include "ps_item_defaults.lua"     -- owner-set default settings per item (shared)
+include "ps_removal_queue.lua"     -- owner marks items for removal (shared)
+include "cl_customization.lua"     -- request and send an item's settings
+include "cl_accessory_sync.lua"    -- other players' accessory settings
+
 -- ============================================================================
 -- SHARED DRAW HELPERS
 -- ============================================================================
@@ -139,6 +147,8 @@ include "vgui/DPointShopPreview.lua"
 include "vgui/DPointShopGivePoints.lua"
 include "vgui/DPointShopAdmin.lua"
 include "vgui/DPointShopTheme.lua"
+include "vgui/DPointShopItemCustomization.lua"
+include "vgui/DPointShopOwnerDefaults.lua"
 
 PS.ShopMenu = nil
 PS.ClientsideModels = {}

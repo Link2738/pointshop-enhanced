@@ -26,9 +26,9 @@ if CLIENT then
     PS_AccessoryCustomizations = PS_AccessoryCustomizations or {}
 
     -- PS_RequestApplyAccessoryCustomization lived here too, with PS_SendAccessoryCustomization in
-    -- ps_client_accessory.lua. Both sent PS_AccessoryCustomization_Update to the server, which
+    -- what is now cl_accessory_sync.lua. Both sent PS_AccessoryCustomization_Update to the server, which
     -- has no receiver for it -- that message only runs server to client -- and nothing called
-    -- either. Customization is sent with PS_ItemCustomization_Update (ps_backend_unified.lua).
+    -- either. Customization is sent with PS_ItemCustomization_Update (sv_customization.lua).
 
     -- PS_RequestAccessoryCustomization lived here and was dead in three ways at once: the
     -- net message it sent, PS_AccessoryCustomization_Request, was never registered with

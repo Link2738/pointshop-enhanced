@@ -25,6 +25,15 @@ include "sv_inventory.lua"   -- give, take, buy, sell, item callbacks
 include "sv_equip.lua"       -- may act, may wear, equip, holster, modify
 include "sv_lifecycle.lua"   -- join, load, spawn, PlayerReady, death, team change, leave
 
+-- Item settings. These loaded from lua/autorun/ (and autorun/server/) until the refactor, after
+-- PS:Initialize and in whatever order autorun reached them. Nothing in them runs at load time
+-- beyond registering handlers and hooks, so loading them here, earlier and in a fixed order,
+-- changes nothing but the order.
+include "ps_backend_storage.lua"   -- ps_customization table and its cache
+include "ps_item_defaults.lua"     -- owner-set default settings per item (shared)
+include "ps_removal_queue.lua"     -- owner marks items for removal (shared)
+include "sv_customization.lua"     -- sanitizer, ownership, request and apply handlers
+
 -- What a player looks like. Below the player files, which define the clientside-model helpers
 -- it drives, and above sv_loadout, which is now just one input to it.
 include "sv_appearance.lua"
@@ -33,10 +42,8 @@ include "sv_manifest.lua"
 
 -- Owner-settable default UI palette.
 --
--- Uses PS_IsItemDefaultOwner, which is defined in ps_item_defaults.lua — loaded from
--- lua/autorun/server/, so AFTER this file. That is fine because the only call is inside a
--- net handler and Lua resolves the global at call time, but it is why the gate there is
--- written defensively rather than assuming the function exists.
+-- Uses PS_IsItemDefaultOwner, from ps_item_defaults.lua, included above. The gate there still
+-- tests that it exists, so a failed include refuses requests rather than erroring.
 include "sv_theme.lua"
 
 -- Loadouts. Below sv_equip.lua, which is where PS_CanEquipItem lives, and below
