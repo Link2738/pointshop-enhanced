@@ -25,17 +25,10 @@ end
 if CLIENT then
     PS_AccessoryCustomizations = PS_AccessoryCustomizations or {}
 
-    function PS_RequestApplyAccessoryCustomization(itemID, mods)
-        -- Send the canonical itemID to the server (server resolves to a model path)
-        if PS_SendAccessoryCustomization then
-            PS_SendAccessoryCustomization(itemID, mods)
-            return
-        end
-        net.Start("PS_AccessoryCustomization_Update")
-            PS_WriteItemID(tostring(itemID))
-            net.WriteTable(mods)
-        net.SendToServer()
-    end
+    -- PS_RequestApplyAccessoryCustomization lived here too, with PS_SendAccessoryCustomization in
+    -- ps_client_accessory.lua. Both sent PS_AccessoryCustomization_Update to the server, which
+    -- has no receiver for it -- that message only runs server to client -- and nothing called
+    -- either. Customization is sent with PS_ItemCustomization_Update (ps_backend_unified.lua).
 
     -- PS_RequestAccessoryCustomization lived here and was dead in three ways at once: the
     -- net message it sent, PS_AccessoryCustomization_Request, was never registered with

@@ -6,13 +6,6 @@ if CLIENT then
     -- Keyed by itemID (not model path) to match ps_backend_storage.lua's schema.
     PS_AccessoryCustomizations = PS_AccessoryCustomizations or {}
 
-    function PS_SendAccessoryCustomization(itemID, mods)
-        net.Start("PS_AccessoryCustomization_Update")
-            PS_WriteItemID(tostring(itemID))
-            net.WriteTable(mods)
-        net.SendToServer()
-    end
-
     -- Records one item's modifiers for a player and pushes them into any live model.
     --
     -- Extracted because two messages arrive here now: the per-item customization broadcast,

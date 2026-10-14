@@ -208,7 +208,7 @@ drift between them causing bugs before. Pick one source of truth.
 | L3 | Oversized-packet limit is 65,536 bits (8 KB) but the log message says bytes | `ps_backend_unified.lua:304` |
 | L4 | `PS:Notify` is called but does not exist, so the "customization saved" message never shows | `ps_backend_unified.lua:365,376` |
 | L5 | Unconditional console print on every skipped accessory model | `cl_init.lua:440` |
-| L6 | Dead net strings and a no-op receiver: `PS_PlayerModelColor_Broadcast`, `PS_ItemCustomization_Closed` | `ps_backend_unified.lua` |
+| L6 | ~~Dead net strings and a no-op receiver: `PS_PlayerModelColor_Broadcast`, `PS_ItemCustomization_Closed`~~ Fixed 2026-10-14: both removed, with the dead client senders of `PS_AccessoryCustomization_Update`. | `ps_backend_unified.lua` |
 | L7 | Non-English language files contain English for the gamemode strings | `lang/*` |
 | L8 | Admin give / take / set points are not logged | `sv_init.lua:169-197` |
 | L9 | Plumbob still uses the removed `offsetX` / `axis` placement fields, so its default position is ignored | `items/headshatsmasks/plumbob.lua` |

@@ -168,8 +168,11 @@ net.Receive("PS_Movement_Set", function(_, ply)
 	local f = FIELDS[key]
 	if not f then return end
 
+	-- Finite only. net.ReadFloat can return NaN or infinity, and math.Clamp passes NaN straight
+	-- through (every comparison with it is false), so a NaN jump power or gravity would have been
+	-- saved and applied to everyone.
 	val = tonumber(val)
-	if not val then return end
+	if not val or val ~= val or val == math.huge or val == -math.huge then return end
 
 	current[key] = math.Clamp(val, f.min, f.max)
 	Save()

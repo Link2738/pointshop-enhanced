@@ -251,7 +251,7 @@ if SERVER then
             if PS_SanitizeCustomizationData then
                 local ITEM = PS and PS.Items and PS.Items[itemID]
                 local itemType = ITEM and ITEM.TYPE or "accessory"
-                mods = PS_SanitizeCustomizationData(mods, itemType, ITEM)
+                mods = PS_SanitizeCustomizationData(mods, itemType, ITEM, true)  -- an owner may move the bone
             end
             PS_ItemDefaultOverrides[itemID] = mods
         end

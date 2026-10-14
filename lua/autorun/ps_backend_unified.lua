@@ -6,11 +6,12 @@ if SERVER then
     -- Unified customization messages
     util.AddNetworkString("PS_ItemCustomization_Update")
     util.AddNetworkString("PS_ItemCustomization_Request")
-    util.AddNetworkString("PS_ItemCustomization_Closed")
-    -- Accessory broadcast (consumed by ps_client_accessory.lua)
+    -- Accessory settings for one player's item, server to client (consumed by
+    -- ps_client_accessory.lua). Sent on join by ps_backend_storage.lua.
     util.AddNetworkString("PS_AccessoryCustomization_Update")
-    -- Playermodel color broadcast (consumed by ps_backend_playermodel.lua client section → now inline)
-    util.AddNetworkString("PS_PlayerModelColor_Broadcast")
+
+    -- PS_ItemCustomization_Closed (a client telling the server the panel closed, received and
+    -- ignored) and PS_PlayerModelColor_Broadcast (registered, never sent) are gone.
     
     -- Rate limiting tracking
     local PS_CustomizationRateLimits = {}
@@ -59,7 +60,12 @@ if SERVER then
 
     -- ITEM is optional and is what turns a type-shaped check into an item-shaped one. Pass it
     -- wherever the item is known, which is everywhere that has an itemID.
-    function PS_SanitizeCustomizationData(mods, itemType, ITEM)
+    --
+    -- allowBone is for the owner's default editor only. An owner may move an accessory to
+    -- another bone for everyone; players have no bone picker, and drawing never read a
+    -- player's own bone, so on every player path it was only something a modified client
+    -- could write into the table.
+    function PS_SanitizeCustomizationData(mods, itemType, ITEM, allowBone)
         if not mods or type(mods) ~= "table" then return {} end
 
         -- Upgrade legacy shapes before sanitizing. This addon is distributed, so a
@@ -105,8 +111,8 @@ if SERVER then
                 }
             end
 
-            -- Bone override: whitelist known ValveBiped bones only
-            if mods.bone and type(mods.bone) == "string" then
+            -- Bone override: owner defaults only, and only known ValveBiped bones.
+            if allowBone and mods.bone and type(mods.bone) == "string" then
                 local validBones = {
                     ["ValveBiped.Bip01_Head1"]  = true,
                     ["ValveBiped.Bip01_Spine4"] = true,
@@ -401,11 +407,6 @@ if SERVER then
     -- it had no server-side throttle and accepted bodygroups from any owned item, not just
     -- the model being worn.
 
-    -- Receive: Panel closed
-    net.Receive("PS_ItemCustomization_Closed", function(len, ply)
-        local itemType = PS_ITEMTYPE_REV[net.ReadUInt(2)]
-        -- Panel closed - customizations already applied, no action needed
-    end)
 end
 
 if CLIENT then
@@ -446,15 +447,6 @@ if CLIENT then
                 itemType, itemID))
             PrintTable(mods)
         end
-    end
-    
-    -- Notify server that panel closed
-    function PS_NotifyItemCustomizationClosed(itemType)
-        if not itemType then return end
-        
-        net.Start("PS_ItemCustomization_Closed")
-        net.WriteUInt(PS_ITEMTYPE[itemType] or 0, 2)
-        net.SendToServer()
     end
     
     -- ============================================================================

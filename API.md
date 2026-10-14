@@ -134,8 +134,8 @@ replace these.
 ### Item callbacks
 
 Bases provide these. Write your own only for items without a base, such as powerups. Every call
-except `OnModify` is protected: an error is logged with the item and the callback, and does not
-affect other items. `modifications` may be `nil`; treat it as "use the item's defaults".
+is protected: an error is logged with the item and the callback, and does not affect other
+items. `modifications` may be `nil`; treat it as "use the item's defaults".
 
 | Callback | Realm | Called when |
 |---|---|---|

@@ -401,7 +401,6 @@ Direction: C→S client to server, S→C server to client, S→all broadcast. "O
 | `PS_ItemCustomization_Request` | C→S | item; UInt(2) type | 0.1 s |
 | `PS_ItemCustomization_Update` | S→C | item; UInt(2) type; Table mods (`PS_GetCustomization`) | answer to Request |
 | `PS_ItemCustomization_Update` | C→S | item; UInt(2) type; Table mods | ≤65536 bits; 0.5 s, kick after 10 violations; ownership; sanitizer |
-| `PS_ItemCustomization_Closed` | C→S | UInt(2) type | none; does nothing |
 
 Item type on the wire: `PS_ITEMTYPE` = `accessory 0`, `playermodel 1`, `trail 2`.
 
@@ -448,7 +447,6 @@ Movement keys on the wire: `PS_MOVEKEY` = `JumpPower 0`, `StepSize 1`, `AirAccel
 | `PS_Customization_PING` | C→S | none; 2 s |
 | `PS_Customization_PONG` | S→C | Int(16) row count; Bool had-error |
 
-`PS_PlayerModelColor_Broadcast` is registered and never sent or received.
 
 ## 8. Flows
 
@@ -808,7 +806,7 @@ default is used.
 | | `offset` | each −30 to 30 |
 | | `ang` | each −180 to 180 |
 | | `color` | each channel 0 to 255 |
-| | `bone` | one of 13 ValveBiped bones (head, spine ×3, pelvis, hands, forearms, upper arms, feet) |
+| | `bone` | owner defaults only (`allowBone`); one of 13 ValveBiped bones (head, spine ×3, pelvis, hands, forearms, upper arms, feet). Dropped on every player path. |
 | playermodel | `skin` | rounded, 0 to 255, then 0 to `SkinCount − 1` if the item declares it |
 | | `bodygroups` | id 0 to 31, value 0 to 15, and allowed by the item's `Bodygroups` if declared; at most 32 accepted and 128 looked at |
 | | `playercolor` | each 0 to 255 |
@@ -870,20 +868,6 @@ sync and every seam override.
 
 ## 15. Known issues
 
-Found while writing this document; none are fixed yet.
-
-- **`PS_AccessoryCustomization_Update` from the client goes nowhere.** `PS_SendAccessoryCustomization`
-  (`ps_client_accessory.lua`) and `PS_RequestApplyAccessoryCustomization`
-  (`sh_accessory_base.lua`) send it to the server, which has no receiver for it. Customization
-  actually goes through `PS_ItemCustomization_Update`. The two senders are dead code.
-- **A player's own `bone` setting is saved but never used.** The sanitizer accepts it, but
-  drawing only reads the owner override's `bone` (9.3).
-- **`PS_Movement_Set` does not reject NaN.** `math.Clamp(NaN)` returns NaN, which would be saved
-  and applied. Owner-only.
-- **`ITEM:OnModify` is not protected.** `PS_ModifyItem` calls it directly, unlike every other item
-  callback.
-- **`PS_ItemCustomization_Closed`** is received and does nothing.
-- **`PS_PlayerModelColor_Broadcast`** is registered and never used.
 - **Item IDs before the index.** A message carrying an item ID that arrives before
   `PS_ItemIndex` decodes with the client's own index. That is the same as the server's unless
   the client is missing an item file.

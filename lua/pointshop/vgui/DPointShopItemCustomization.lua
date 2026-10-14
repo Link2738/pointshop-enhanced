@@ -1403,10 +1403,8 @@ function PANEL:OnClose()
     -- Cleanup preview (will restore original state if changes weren't applied)
     self:DisablePreview(false)
 
-    -- Notify server that panel was closed
-    if PS_NotifyItemCustomizationClosed then
-        PS_NotifyItemCustomizationClosed(self.itemType)
-    end
+    -- The server is not told. It used to be (PS_ItemCustomization_Closed), and did nothing with
+    -- it: previews never reach the server, so there is nothing there to undo.
 end
 
 -- ============================================================================

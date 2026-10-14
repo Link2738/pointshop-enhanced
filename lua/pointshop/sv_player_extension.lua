@@ -931,7 +931,9 @@ function Player:PS_ModifyItem(item_id, modifications)
 		self.PS_Items[item_id].Modifiers = merged
 	end
 
-	ITEM:OnModify(self, self.PS_Items[item_id].Modifiers)
+	-- Protected like every other item callback. The settings are already saved; an error here
+	-- is logged and the rest of the modify (appearance, event, sync) still happens.
+	PS:RunItemHook(ITEM, "OnModify", self, self.PS_Items[item_id].Modifiers)
 
 	if PS.IsLoadoutItem(ITEM) then PS:ApplyAppearance(self) end
 
