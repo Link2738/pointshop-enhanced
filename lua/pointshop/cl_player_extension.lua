@@ -44,7 +44,7 @@ function Player:PS_SellItem(item_id)
 end
 
 -- The "you are wearing a loadout" reminder on equip and holster is sent by the server
--- (notify.loadout_worn in sv_player_extension.lua), so it also covers buying, which equips there.
+-- (notify.loadout_worn in sv_equip.lua), so it also covers buying, which equips there.
 
 function Player:PS_EquipItem(item_id)
 	if not self:PS_HasItem(item_id) then return false end

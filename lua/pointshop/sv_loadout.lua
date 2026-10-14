@@ -256,7 +256,7 @@ end
 
 -- Re-checks a worn overlay against rules that may have changed under it, and re-applies.
 --
--- Called from the one OnPlayerChangedTeam handler in sv_player_extension.lua. It used to be a
+-- Called from the one OnPlayerChangedTeam handler in sv_lifecycle.lua. It used to be a
 -- second handler on that event living here, racing the first on a different timer.
 --
 -- Re-filtered rather than cleared: most of an outfit is usually still legal, and taking the
@@ -410,7 +410,7 @@ end
 --
 -- The re-validation half used to be here too, as a second OnPlayerChangedTeam handler racing
 -- the model resolver's on a different timer. It is now PS:RevalidateOverlay, called from the
--- one handler in sv_player_extension.lua -- same rule, one ordering.
+-- one handler in sv_lifecycle.lua -- same rule, one ordering.
 hook.Add("OnPlayerChangedTeam", "PS_LoadoutPromptOnTeam", function(ply)
 	if PS:GetAppearanceOverlay(ply) then return end
 

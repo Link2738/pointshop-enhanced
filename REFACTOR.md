@@ -1,0 +1,80 @@
+# PointShop refactor
+
+Plan and progress log for splitting the large shop files. Updated as each stage lands, so the
+work can resume after an interruption. Agreed 2026-10-14.
+
+## Rules
+
+- **Move, don't change.** Each stage moves code without changing behaviour. The only intended
+  behaviour changes are P1 and P2, in their own stage.
+- **Public names stay.** `Player:PS_*`, `PS:*`, events, net messages and `API.md` are unchanged.
+  The gamemodes are not edited.
+- **Shared locals first.** Before a file is split, every `local` used across the sections being
+  separated is listed. Each one either moves into a small internal table (`PS._internal`) or
+  stays with the only file that uses it.
+- **One stage at a time.** After each stage: full server restart, the stage's test list, then a
+  commit. A broken stage is reverted on its own.
+- **Docs in the same stage.** `ARCHITECTURE.md` (layout, load order, any moved function) is
+  updated with the code it describes.
+
+## Stages
+
+- [x] **1. Server core.** Split `sv_player_extension.lua` (1,179 lines) by job. Each file takes
+  its own net handlers from `sv_init.lua`.
+
+  | New file | Contents |
+  |---|---|
+  | `sv_lifecycle.lua` | join, load, settings migration, spawn, `PlayerReady`, death, team change, disconnect |
+  | `sv_points.lua` | points, bots, player-to-player transfer |
+  | `sv_inventory.lua` | give and take items, buy, sell, `RunItemHook` |
+  | `sv_equip.lua` | `CanPerformAction`, `CanEquipItem`, equip, holster, modify |
+  | `sv_sync.lua` | points, items and delta sends; clientside model messages; data request |
+  | `sv_notify.lua` | notifications |
+
+  `sv_init.lua` keeps start-up, the data provider, the include order and the admin handlers.
+  Also moved out of the shop before this stage: `sh_vape_medicinal_patch.lua`, to
+  `addons/server_misc` (done).
+
+- [ ] **2. Autorun into the include chain.** `ps_backend_unified.lua` becomes
+  `sv_customization.lua` plus a client half; `ps_client_accessory.lua` becomes
+  `cl_accessory_sync.lua`; the two small autorun loaders become plain includes. Only
+  `autorun/pointshop.lua` stays in autorun.
+
+- [ ] **3. Performance.**
+  - P1: after load, inventory saves from memory instead of reading and rewriting the stored JSON.
+  - P2: the join sync of other players' accessory settings becomes one packed message per
+    player (`PS_WriteModifiers`) instead of one `net.WriteTable` per accessory.
+
+- [ ] **4. Client core.** Split `cl_init.lua` (797 lines): `cl_sync.lua` (receivers, the queue
+  for data that arrives before the player entity), `cl_accessory_draw.lua` (PostPlayerDraw, bone
+  lookup cache, cleanup). The menu entry point stays.
+
+- [ ] **5. UI.**
+  - `cl_theme.lua` (2,357): colour and size definitions, painters, presets and saved looks,
+    fonts and scaling.
+  - `vgui/DPointShopItemCustomization.lua` (2,034): panel core, accessory controls, playermodel
+    controls, preview. Its private copy of the sanitizer is replaced by the shared one, moved to
+    a file both realms load.
+  - `vgui/DPointShopTheme.lua` (1,194): the provider contract and validation, and the preview
+    mocks, into their own files.
+  - `cl_ui.lua` (1,115): reviewed last, split only if needed.
+
+- [ ] **6. Cleanup and docs.**
+  - Remove the UI framework prototype: `cl_framework.lua`, `vgui/DPointShopAuthModule.lua`,
+    `vgui/DPointShopFrameworkTest.lua`. It was the prototype for the current shop UI and nothing
+    uses it.
+  - Debug log folder `data/bear_debug/` becomes `data/pointshop_debug/`.
+  - README (what the addon is, layout, links to `API.md`, `GAMEMODE_GUIDE.md`,
+    `ARCHITECTURE.md`). Then delete `AUDIT_FINDINGS.md`, `REVIEW_BRIEF.md`, `UI_AUDIT.md`,
+    `FRAMEWORK.md` and the `.mmd` diagrams.
+
+## Log
+
+- 2026-10-14: plan agreed. Vape patch moved to `addons/server_misc` (merged with the American
+  vape patch into `sh_vape_patches.lua`).
+- 2026-10-14: stage 1 built and tested in game. `sv_player_extension.lua` split by exact line
+  ranges into `sv_lifecycle`, `sv_points`, `sv_inventory`, `sv_equip`, `sv_sync`, `sv_notify`
+  (every non-blank line accounted for). Only code change: `ShopAllows` is also published as
+  `PS._internal.ShopAllows` for the spawn path. Net handlers and registrations moved out of
+  `sv_init.lua` into the file they belong to; handlers now call `PS.RateLimit` (same function
+  as the old local). Comments and `ARCHITECTURE.md` updated.

@@ -14,10 +14,19 @@ include "sh_api.lua"
 -- Canonical form and hashing for the theme, shared with the client so both sides agree on
 -- what a given theme hashes to.
 include "sh_theme_sync.lua"
-include "sv_player_extension.lua"
 
--- What a player looks like. Below sv_player_extension, which defines the clientside-model
--- helpers it drives, and above sv_loadout, which is now just one input to it.
+-- The player side of the shop, one file per job. These used to be sv_player_extension.lua.
+-- Order matters only for sv_equip before sv_lifecycle (PS._internal.ShopAllows); everything
+-- else they share is a Player method or a PS function, resolved when it is called.
+include "sv_notify.lua"      -- notifications
+include "sv_points.lua"      -- points
+include "sv_sync.lua"        -- what clients are told: points, inventory, deltas, accessory models
+include "sv_inventory.lua"   -- give, take, buy, sell, item callbacks
+include "sv_equip.lua"       -- may act, may wear, equip, holster, modify
+include "sv_lifecycle.lua"   -- join, load, spawn, PlayerReady, death, team change, leave
+
+-- What a player looks like. Below the player files, which define the clientside-model helpers
+-- it drives, and above sv_loadout, which is now just one input to it.
 include "sv_appearance.lua"
 
 include "sv_manifest.lua"
@@ -30,7 +39,7 @@ include "sv_manifest.lua"
 -- written defensively rather than assuming the function exists.
 include "sv_theme.lua"
 
--- Loadouts. Below sv_player_extension.lua, which is where PS_CanEquipItem lives, and below
+-- Loadouts. Below sv_equip.lua, which is where PS_CanEquipItem lives, and below
 -- the PS.RateLimit assignment above that it guards itself with.
 include "sv_loadout.lua"
 
@@ -61,89 +70,8 @@ end
 -- copy of the same six lines is how two limiters end up disagreeing about what a cooldown is.
 PS.RateLimit = PS_RateLimit
 
--- Payload ceilings, checked BEFORE any net.Read* call.
---
--- net.ReadTable is the expensive part — it walks attacker-controlled data and allocates
--- as it goes. A size check placed after it has already paid the cost it was meant to
--- avoid, which is exactly what these handlers used to do. `length` is available on entry,
--- so the guard belongs first.
---
--- PS_MAX_MODIFY_BITS went with the PS_ModifyItem receiver it guarded. The equivalent ceiling
--- for the customization path that replaced it is the 65536-byte check in ps_backend_unified.
-local PS_MAX_BUY_BITS    = 16384   -- buy carries optional try-before-you-buy mods
-local PS_MAX_PLAIN_BITS  = 2048    -- handlers that only carry an item id string
-
-net.Receive('PS_BuyItem', function(length, ply)
-	if length > PS_MAX_BUY_BITS then return end
-	if not PS_RateLimit(ply, 'buy') then return end
-	local item_id = PS_ReadItemID()
-	if not item_id then return end
-	local initial_mods = net.ReadBool() and net.ReadTable() or nil
-	ply:PS_BuyItem(item_id, initial_mods)
-end)
-
-net.Receive('PS_SellItem', function(length, ply)
-	if length > PS_MAX_PLAIN_BITS then return end
-	if not PS_RateLimit(ply, 'sell') then return end
-	local item_id = PS_ReadItemID()
-	if not item_id then return end
-	ply:PS_SellItem(item_id)
-end)
-
-net.Receive('PS_EquipItem', function(length, ply)
-	if length > PS_MAX_PLAIN_BITS then return end
-	if not PS_RateLimit(ply, 'equip') then return end
-	local item_id = PS_ReadItemID()
-	if not item_id then return end
-	ply:PS_EquipItem(item_id)
-end)
-
-net.Receive('PS_HolsterItem', function(length, ply)
-	if length > PS_MAX_PLAIN_BITS then return end
-	if not PS_RateLimit(ply, 'holster') then return end
-	local item_id = PS_ReadItemID()
-	if not item_id then return end
-	ply:PS_HolsterItem(item_id)
-end)
-
--- REMOVED: the PS_ModifyItem net receiver.
---
--- PointShop 1's modify endpoint. Its only sender was PS:SendModifications, which existed only
--- to serve the colour chooser -- all three are gone, and customization goes through
--- PS_ItemCustomization_Update in ps_backend_unified.lua instead.
---
--- The METHOD Player:PS_ModifyItem stays: ps_backend_unified calls it for trails. Only the way
--- in from the network is gone, so a client can no longer reach it directly at all.
-
--- player to player
-
-net.Receive('PS_SendPoints', function(length, ply)
-	local other = net.ReadEntity()
-	local points = math.Clamp(net.ReadInt(32), 0, 1000000)
-	
-	if not PS.Config.CanPlayersGivePoints then return end
-	if not points or points == 0 then return end
-	if not other or not IsValid(other) or not other:IsPlayer() then return end
-	if not ply or not IsValid(ply) or not ply:IsPlayer() then return end
-	if not ply:PS_HasPoints(points) then
-		ply:PS_NotifyMsg("notify.cant_afford_give", points)
-		return
-	end
-
-	ply.PS_LastGavePoints = ply.PS_LastGavePoints or 0
-	if ply.PS_LastGavePoints + 5 > CurTime() then
-		ply:PS_NotifyMsg("notify.give_rate_limit")
-		return
-	end
-
-	ply:PS_TakePoints(points)
-	ply:PS_NotifyMsg("notify.gave_points_sender", other:Nick(), points)
-
-	other:PS_GivePoints(points)
-	other:PS_NotifyMsg("notify.gave_points_receiver", ply:Nick(), points)
-
-	ply.PS_LastGavePoints = CurTime()
-end)
+-- The buy, sell, equip and holster handlers moved to sv_inventory.lua and sv_equip.lua, and the
+-- player-to-player points transfer to sv_points.lua, each next to the code it calls.
 
 -- Shared gate for every admin-tab net handler. The client-side check that decides whether
 -- the tab is drawn is cosmetic; this one is the actual authority.
@@ -261,10 +189,7 @@ hook.Add("PlayerButtonDown", "PS_ToggleKey", function(ply, btn)
 	end
 end)
 
-hook.Add('PlayerSpawn', 'PS_PlayerSpawn', function(ply) ply:PS_PlayerSpawn() end)
-hook.Add('PlayerDeath', 'PS_PlayerDeath', function(ply) ply:PS_PlayerDeath() end)
-hook.Add('PlayerInitialSpawn', 'PS_PlayerInitialSpawn', function(ply) ply:PS_PlayerInitialSpawn() end)
-hook.Add('PlayerDisconnected', 'PS_PlayerDisconnected', function(ply) ply:PS_PlayerDisconnected() end)
+-- The spawn, death, join and disconnect hooks are in sv_lifecycle.lua.
 
 hook.Add('PlayerSay', 'PS_PlayerSay', function(ply, text)
 	if string.len(PS.Config.ShopChatCommand) > 0 then
@@ -275,32 +200,23 @@ hook.Add('PlayerSay', 'PS_PlayerSay', function(ply, text)
 	end
 end)
 
--- ugly networked strings
+-- networked strings
+--
+-- Only the ones this file's own handlers use. Every other message is registered in the file
+-- that sends or receives it: sync messages in sv_sync.lua, buy and sell in sv_inventory.lua,
+-- equip and holster in sv_equip.lua, points transfer in sv_points.lua, notifications in
+-- sv_notify.lua.
 
-util.AddNetworkString('PS_Items')
-util.AddNetworkString('PS_ItemDelta')
 util.AddNetworkString('PS_DeltaSelfTest')
-util.AddNetworkString('PS_Points')
-util.AddNetworkString('PS_BuyItem')
-util.AddNetworkString('PS_SellItem')
-util.AddNetworkString('PS_EquipItem')
-util.AddNetworkString('PS_HolsterItem')
-util.AddNetworkString('PS_SendPoints')
 util.AddNetworkString('PS_GivePoints')
 util.AddNetworkString('PS_TakePoints')
 util.AddNetworkString('PS_SetPoints')
 util.AddNetworkString('PS_GiveItem')
 util.AddNetworkString('PS_TakeItem')
-util.AddNetworkString('PS_AddClientsideModel')
-util.AddNetworkString('PS_RemoveClientsideModel')
-util.AddNetworkString('PS_SendClientsideModels')
-util.AddNetworkString('PS_SendNotification')
-util.AddNetworkString('PS_ToggleMenu')
 util.AddNetworkString('PS_AdminRequestItems')
 util.AddNetworkString('PS_AdminItemsResponse')
 util.AddNetworkString('PS_AdminRequestSummary')
 util.AddNetworkString('PS_AdminSummaryResponse')
-util.AddNetworkString('PS_ItemIndex')
 
 -- PS_AdminTabAllowed was defined here, below five handlers that could not see it and so
 -- carried their own copy. It now lives above all of them.

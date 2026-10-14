@@ -36,7 +36,6 @@ lua/
     pointshop.lua                    entry point, both realms
     ps_backend_unified.lua           customization net handlers and the sanitizer (both realms)
     ps_client_accessory.lua          client: other players' accessory settings
-    sh_vape_medicinal_patch.lua      disables right-click on one Workshop SWEP
     server/ps_accessory_customization_autorun.lua   loads storage, owner defaults, removal queue
     client/ps_customization_panels.lua              loads the same on the client, plus two panels
   pointshop/
@@ -48,7 +47,12 @@ lua/
     sh_gamemodes.lua                 gamemode module loader, seams, message registration
     sh_api.lua                       read API
     sh_player_extension.lua          PS_GetUsergroup
-    sv_player_extension.lua          player lifecycle, buy/sell/equip/holster, sync senders
+    sv_lifecycle.lua                 join, load, settings migration, spawn, PlayerReady, death, team change, leave
+    sv_points.lua                    points; player-to-player transfer
+    sv_inventory.lua                 give, take, buy, sell; PS:RunItemHook
+    sv_equip.lua                     CanPerformAction, CanEquipItem, equip, holster, modify
+    sv_sync.lua                      points/items/delta sends, clientside model messages, data request
+    sv_notify.lua                    notifications
     cl_player_extension.lua          client requests, clientside accessory models, colour on models
     sv_appearance.lua                what a player looks like, and applying it
     sv_loadout.lua / cl_loadout.lua  loadouts
@@ -78,7 +82,8 @@ at load time.
    `pointshop/sv_init.lua`.
 2. `sv_init.lua` includes, in this order: `sh_init` (which itself includes `sh_config`,
    `sh_player_extension`, `sh_item_delta`, `sh_net_strings`), `sh_gamemodes`, `sh_api`,
-   `sh_theme_sync`, `sv_player_extension`, `sv_appearance`, `sv_manifest`, `sv_theme`,
+   `sh_theme_sync`, `sv_notify`, `sv_points`, `sv_sync`, `sv_inventory`, `sv_equip`,
+   `sv_lifecycle`, `sv_appearance`, `sv_manifest`, `sv_theme`,
    `sv_loadout`, `sv_movement`. It then registers the core net messages and hooks.
 3. `autorun/pointshop.lua` calls `PS:Initialize()`:
    1. `PS:LoadDataProvider()` loads `providers/<PS.Config.DataProvider>.lua` into
