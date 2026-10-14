@@ -8,10 +8,11 @@
 	COST
 
 	Every answer is a table lookup. The per-player answers come from an index built the first
-	time it is asked for and thrown away whenever the player's inventory is sent to them --
-	PS_SendItems and PS_SendItemDelta are the one place every change to an inventory passes
-	through, so dropping it there catches all of them. PlayerCanPickupWeapon can fire every tick
-	a player stands on a weapon, which is why that question in particular must not loop.
+	time it is asked for and thrown away (PS:InvalidatePlayerIndex) at every line that changes a
+	player's inventory -- right there, not when the change is later sent, because the shop fires
+	PS_ItemUpdated before it sends and a listener asking then must get the new answer. The sends
+	drop it as well, as a backstop. PlayerCanPickupWeapon can fire every tick a player stands on
+	a weapon, which is why that question in particular must not loop.
 ]]--
 
 -- ============================================================================

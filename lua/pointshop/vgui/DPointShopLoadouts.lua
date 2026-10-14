@@ -127,7 +127,13 @@ function PANEL:BuildSlots()
 			-- highlight follows what you are previewing, so the outfit you have on looked
 			-- exactly like the seven you do not. Which also made "Take this off" appear out of
 			-- nowhere on one row and not the others.
-			if L.Active == i then
+			--
+			-- Only once the server has said so. While it is deciding, the row says that instead,
+			-- so a loadout the server refuses is never shown as worn.
+			if L.Pending == i then
+				draw.SimpleText("putting on...", "PS_Default", pw - M.Gap, ph / 2, T.ButtonText,
+					TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
+			elseif L.Active == i then
 				draw.SimpleText("worn", "PS_Default", pw - M.Gap, ph / 2, T.PriceAfford,
 					TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
 			end
@@ -146,13 +152,34 @@ function PANEL:BuildSlots()
 				-- it, so the only way out of a loadout was to wear a different one.
 				if L.Active == i then
 					menu:AddOption("Take this off", function()
-						L.Clear()
+						if not L.Clear() then
+							notification.AddLegacy("Try again in a moment.", NOTIFY_HINT, 2)
+						end
 						self:BuildSlots()
 					end)
 				else
-					menu:AddOption("Wear this", function() L.Apply(i) self:BuildSlots() end)
+					menu:AddOption("Wear this", function()
+						if not L.Apply(i) then
+							notification.AddLegacy("Try again in a moment.", NOTIFY_HINT, 2)
+						end
+						self:BuildSlots()
+					end)
 				end
 
+				menu:AddOption("Rename", function()
+					UI.Prompt({
+						title     = "Rename",
+						label     = "Name",
+						default   = slot.name or ("Loadout " .. i),
+						yes       = "Rename",
+						maxLength = L.NAME_MAX,
+						onSubmit  = function(name, close)
+							L.Rename(i, name)
+							close()
+							if IsValid(self) then self:BuildSlots() end
+						end,
+					})
+				end)
 				menu:AddOption("Overwrite with what I am wearing", function()
 					L.Slots[i] = L.Capture(slot.name)
 					L.Save()
@@ -160,18 +187,37 @@ function PANEL:BuildSlots()
 					self:Select(i)
 				end)
 				menu:AddOption("Delete", function()
+					-- Taken off first, and only deleted if that went through: deleting the slot
+					-- of a loadout still on the player would leave them wearing something no
+					-- slot describes, with nothing in the panel to take it off.
+					if L.Active == i and not L.Clear() then
+						notification.AddLegacy("Try again in a moment.", NOTIFY_HINT, 2)
+						return
+					end
 					L.Slots[i] = nil
-					if L.Active == i then L.Clear() end
 					L.Save()
 					self:BuildSlots()
 					self:Select(nil)
 				end)
 			else
 				menu:AddOption("Save what I am wearing here", function()
-					L.Slots[i] = L.Capture()
-					L.Save()
-					self:BuildSlots()
-					self:Select(i)
+					-- Named on the way in, so a new loadout is not a row of timestamps.
+					UI.Prompt({
+						title     = "Save loadout",
+						label     = "Name",
+						default   = "Loadout " .. i,
+						yes       = "Save",
+						maxLength = L.NAME_MAX,
+						onSubmit  = function(name, close)
+							L.Slots[i] = L.Capture(name)
+							L.Save()
+							close()
+							if IsValid(self) then
+								self:BuildSlots()
+								self:Select(i)
+							end
+						end,
+					})
 				end)
 			end
 

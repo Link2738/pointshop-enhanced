@@ -136,12 +136,13 @@ error on a duplicate.
 
 Item hooks no longer exist (see H1), so there is nothing to wrap.
 
-### M5. The shop carries Bear Hunt and Hide and Seek content (DESIGN WRITTEN)
+### M5. The shop carries Bear Hunt and Hide and Seek content (FIXED, untested in game)
 
-2026-10-14: design in `GAMEMODE_MODULES.md`, agreed in principle. Each gamemode ships
-`gamemode/pointshop.lua`, which the shop reads for the running gamemode. It is wider than the
-messages: settings, seams the gamemode can override, a read API so gamemodes stop touching shop
-internals, and documented events. To be built in one pass with the refactor. Not built yet. Writing it up turned up two more bugs,
+2026-10-14: built as designed in `GAMEMODE_MODULES.md` (its build progress section lists every
+change). Each gamemode ships `gamemode/pointshop.lua`, laid over the shop's standard module.
+Gamemodes reach the shop through settings, seams, a read API and events, and own their
+announcements, round result text, reward messages and trail risk. The shop no longer names a
+gamemode or reads a gamemode global. Bear Hunt's ModelFix timer is gone. Writing it up turned up two more bugs,
 listed in that file: `ann.bear_afk` is never registered, and the Bear Hunt and Hide and Seek
 language loaders probably never find their files.
 
@@ -227,6 +228,7 @@ drift between them causing bugs before. Pick one source of truth.
 - **M8:** closed as intentional.
 - **M6: unthrottled theme request.** Rate limited.
 - **M9: modifiers stored twice.** The customization table is the only store; old data migrates on join.
+- **M5: gamemode content in the shop.** Gamemode modules; see `GAMEMODE_MODULES.md`.
 - **Boot crash: `COREFW` is nil** (`sh_net_strings.lua:168`). The shop initialises from autorun
   before the gamemode loads and called the gamemode's logger. Now uses its own `PS.Dbg`.
 

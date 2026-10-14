@@ -967,6 +967,68 @@ function UI.Confirm(opts)
 	return frame
 end
 
+-- Modal one-line text input.
+--
+-- Was built by hand inside the theme panel's "Save look"; lifted here when loadouts needed the
+-- same thing, rather than written a second time.
+--
+-- opts: title, label, default, yes, maxLength, onSubmit(text, close)
+--
+-- onSubmit gets the trimmed text, never empty, and a function that closes the prompt. It closes
+-- the prompt itself when it is done, so it can ask something else first (an overwrite
+-- confirmation) and leave the prompt open if the answer is no.
+function UI.Prompt(opts)
+	opts = opts or {}
+	local S = PS.Theme.Scale()
+
+	local frame = UI.Frame({
+		title = opts.title or "Name",
+		w     = math.Round(320 * S),
+		h     = math.Round(150 * S) + UI.HeaderH(),
+	})
+
+	local label = vgui.Create("DLabel", frame)
+	label:SetText(opts.label or "Name")
+	label:SetTextColor(PS.Theme.Text)
+	label:Dock(TOP)
+	label:DockMargin(M().Margin, M().Gap, M().Margin, 0)
+	label:SizeToContents()
+
+	local entry = vgui.Create("DTextEntry", frame)
+	entry:Dock(TOP)
+	entry:DockMargin(M().Margin, M().Gap, M().Margin, 0)
+	entry:SetValue(opts.default or "")
+	entry:SelectAllOnFocus()
+
+	local row = vgui.Create("DPanel", frame)
+	row:Dock(BOTTOM)
+	row:DockMargin(M().Margin, M().Margin, M().Margin, M().Margin)
+	row:SetTall(M().ButtonH)
+	row.Paint = function() end
+
+	local function Close() if IsValid(frame) then frame:Close() end end
+
+	local function Commit()
+		local text = string.Trim(entry:GetValue() or "")
+		if opts.maxLength then text = string.sub(text, 1, opts.maxLength) end
+		if text == "" then return end
+		if opts.onSubmit then opts.onSubmit(text, Close) else Close() end
+	end
+
+	local cancel = UI.Button(row, "Cancel", "Neutral", Close)
+	cancel:Dock(RIGHT)
+	cancel:DockMargin(M().Gap, 0, 0, 0)
+	cancel:SetWide(math.Round(100 * S))
+
+	local ok = UI.Button(row, opts.yes or "Save", "Positive", Commit)
+	ok:Dock(FILL)
+
+	entry.OnEnter = Commit
+	entry:RequestFocus()
+
+	return frame
+end
+
 -- ============================================================================
 -- STATE MANAGEMENT & LAYOUT ENGINE
 -- ============================================================================

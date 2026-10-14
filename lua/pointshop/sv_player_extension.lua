@@ -154,6 +154,7 @@ end
 function Player:PS_PlayerInitialSpawn()
 	self.PS_Points = 0
 	self.PS_Items = {}
+	PS:InvalidatePlayerIndex(self)
 	self.PS_DataLoaded = false
 
 	-- Load data immediately (database queries are async)
@@ -249,10 +250,12 @@ end
 function Player:PS_LoadData()
 	self.PS_Points = 0
 	self.PS_Items = {}
+	PS:InvalidatePlayerIndex(self)
 
 	PS:GetPlayerData(self, function(points, items)
 		self.PS_Points = points
 		self.PS_Items = items
+		PS:InvalidatePlayerIndex(self)
 		self:PS_LoadModifiers()
 		self.PS_DataLoaded = true
 
@@ -343,6 +346,7 @@ function Player:PS_GiveItem(item_id)
 	-- they come with it.
 	local saved = PS_GetSavedCustomization and PS_GetSavedCustomization(self, item_id)
 	self.PS_Items[item_id] = { Modifiers = saved or {}, Equipped = false }
+	PS:InvalidatePlayerIndex(self)
 
 	PS:GivePlayerItem(self, item_id, self.PS_Items[item_id])
 
@@ -365,6 +369,7 @@ function Player:PS_TakeItem(item_id)
 	if not self:PS_HasItem(item_id) then return false end
 
 	self.PS_Items[item_id] = nil
+	PS:InvalidatePlayerIndex(self)
 
 	PS:TakePlayerItem(self, item_id)
 
@@ -539,6 +544,7 @@ function Player:PS_SellItem(item_id)
 		if self.PS_Items[item_id] and self.PS_Items[item_id].Equipped then
 			ITEM:OnHolster(self)
 			self.PS_Items[item_id].Equipped = false
+			PS:InvalidatePlayerIndex(self)
 		end
 		ITEM:OnSell(self)
 	end)
@@ -785,6 +791,7 @@ function Player:PS_EquipItem(item_id)
 	end
 
 	self.PS_Items[item_id].Equipped = true
+	PS:InvalidatePlayerIndex(self)
 
 	-- The item's own hook: persistence for an appearance item, the whole mechanism for a
 	-- weapon or a powerup. It does not touch how the player looks.
@@ -793,6 +800,7 @@ function Player:PS_EquipItem(item_id)
 	-- equipped would only be true in memory -- it was neither saved nor synced before.
 	if not PS:RunItemHook(ITEM, "OnEquip", self, self.PS_Items[item_id].Modifiers) then
 		self.PS_Items[item_id].Equipped = false
+		PS:InvalidatePlayerIndex(self)
 		self:PS_NotifyRaw("Something went wrong equipping that item.")
 		return false
 	end
@@ -812,7 +820,13 @@ function Player:PS_EquipItem(item_id)
 	end
 
 	self:PS_NotifyMsg("notify.equipped_item", item_id)
-	
+
+	-- Said here, on the server, so it covers every way in: equipping from the shop, and buying,
+	-- which equips. A player who has forgotten their loadout is on otherwise sees nothing change.
+	if PS.IsLoadoutItem(ITEM) and PS:GetAppearanceOverlay(self) then
+		self:PS_NotifyMsg("notify.loadout_worn")
+	end
+
 	hook.Call( "PS_ItemUpdated", nil, self, item_id, PS_ITEM_EQUIP )
 
 	PS:SavePlayerItem(self, item_id, self.PS_Items[item_id])
@@ -847,6 +861,7 @@ function Player:PS_HolsterItem(item_id)
 	end
 
 	self.PS_Items[item_id].Equipped = false
+	PS:InvalidatePlayerIndex(self)
 
 	-- Holstering goes ahead even if the item's hook errors: taking something off is the safe
 	-- direction, and the error is logged with the item's name.
@@ -858,7 +873,11 @@ function Player:PS_HolsterItem(item_id)
 	end
 
 	self:PS_NotifyMsg("notify.holstered_item", item_id)
-	
+
+	if PS.IsLoadoutItem(ITEM) and PS:GetAppearanceOverlay(self) then
+		self:PS_NotifyMsg("notify.loadout_worn")
+	end
+
 	hook.Call( "PS_ItemUpdated", nil, self, item_id, PS_ITEM_HOLSTER )
 
 	PS:SavePlayerItem(self, item_id, self.PS_Items[item_id])

@@ -229,6 +229,7 @@ net.Receive('PS_TakeItem', function(length, ply)
 	-- holster it first without notificaiton
 	if other.PS_Items[item_id] then
 		other.PS_Items[item_id].Equipped = false
+		PS:InvalidatePlayerIndex(other)
 	end
 
 	-- Guarded, so a broken item can still be taken back by an admin.
@@ -416,6 +417,7 @@ concommand.Add('ps_clear_items', function(ply, cmd, args)
 
 	for _, target in pairs(player.GetAll()) do
 		target.PS_Items = {}
+		PS:InvalidatePlayerIndex(target)
 		target:PS_SendItems()
 	end
 

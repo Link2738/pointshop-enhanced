@@ -59,22 +59,9 @@ P["notify.admin_gave_points"]   = function(p) return p[1] .. " gave you " .. p[2
 P["notify.admin_took_points"]   = function(p) return p[1] .. " took " .. p[2] .. " " .. pts() .. " from you." end
 P["notify.admin_set_points"]    = function(p) return p[1] .. " set your " .. pts() .. " to " .. p[2] .. "." end
 
--- Gamemode round rewards (Bear Hunt)
-P["notify.survived"]            = function(p) return "You survived! +" .. p[1] .. " points" .. p[2] end
-P["notify.total_infection"]     = function() return "Total infection! +200 points" end
-P["notify.victims_win"]         = function(p) return "Victims win! +" .. p[1] .. " points" .. p[2] end
-P["notify.bear_wins"]           = function(p) return "Bear wins! +" .. p[1] .. " points" end
-P["notify.death_payout"]        = function(p) return "Survived " .. p[4] .. "s (+" .. p[1] .. ") + " .. (p[5] or 0) .. " kills (+" .. p[2] .. ") = +" .. p[3] .. " points" .. (p[5] or "") end
-P["notify.lms_jackpot"]         = function(p) return "LMS vs " .. p[1] .. " bears! JACKPOT +20,000 points!" end
-P["notify.lms_bonus"]           = function(p) return "LMS vs " .. p[1] .. " bears! +" .. p[2] .. " bonus points" end
-
--- Gamemode round rewards (HaS)
-P["notify.stayed_hidden"]       = function(p) return "You stayed hidden! +" .. p[1] .. " points" .. p[2] end
-P["notify.everyone_found"]      = function() return "Everyone found! +200 points" end
-P["notify.caught_payout"]       = function(p) return "Stayed hidden " .. p[1] .. "s! +" .. p[2] .. " points" .. p[3] end
-
 -- Taunt
 P["notify.taunt_reward"]        = function(p) return "You get " .. p[1] .. " " .. pts() .. " for taunting!" .. p[2] end
+P["notify.loadout_worn"]        = function() return "You are wearing a loadout. This change shows when you take it off." end
 
 -- Raw fallback (msgID 0)
 P["notify.raw"]                 = function(p) return p[1] end

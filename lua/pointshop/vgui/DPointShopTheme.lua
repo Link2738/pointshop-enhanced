@@ -631,73 +631,34 @@ end
 
 function PANEL:PromptSaveLook()
 	local T = PS.Theme
-	local M = PS.Theme.Metrics
-	local S = PS.Theme.Scale()
 
-	local frame = PS.UI.Frame({
-		title = "Save",
-		w     = math.Round(320 * S),
-		h     = math.Round(150 * S) + PS.UI.HeaderH(),
-	})
+	PS.UI.Prompt({
+		title    = "Save",
+		label    = "Name",
+		yes      = "Save",
+		onSubmit = function(name, close)
+			local function Save(keepMetrics)
+				T.SaveLook(name, keepMetrics)
+				self:SaveProviders()
+				self:BuildList()
+				close()
+				notification.AddLegacy('Saved "' .. name .. '".', NOTIFY_GENERIC, 3)
+			end
 
-	local label = vgui.Create("DLabel", frame)
-	label:SetText("Name")
-	label:SetTextColor(PS.Theme.Text)
-	label:Dock(TOP)
-	label:DockMargin(M.Margin, M.Gap, M.Margin, 0)
-	label:SizeToContents()
+			local id = T.LookID(name)
+			if not T.Presets[id] then Save(false) return end
 
-	local entry = vgui.Create("DTextEntry", frame)
-	entry:Dock(TOP)
-	entry:DockMargin(M.Margin, M.Gap, M.Margin, 0)
-
-	local row = vgui.Create("DPanel", frame)
-	row:Dock(BOTTOM)
-	row:DockMargin(M.Margin, M.Margin, M.Margin, M.Margin)
-	row:SetTall(M.ButtonH)
-	row.Paint = function() end
-
-	local function Commit()
-		local name = string.Trim(entry:GetValue())
-		if name == "" then return end
-
-		local id = T.LookID(name)
-		if T.Presets[id] then
 			PS.UI.Confirm({
 				title = "Overwrite",
 				text  = 'Replace "' .. name .. '"?',
 				yes   = "Overwrite",
 				onYes = function()
-					local def  = T.Presets[id]
-					local hadM = def and istable(def.metrics) or false
-
-					T.SaveLook(name, hadM)
-					self:SaveProviders()
-					self:BuildList()
-					frame:Close()
-					notification.AddLegacy('Saved "' .. name .. '".', NOTIFY_GENERIC, 3)
+					local def = T.Presets[id]
+					Save(def and istable(def.metrics) or false)
 				end,
 			})
-			return
-		end
-
-		T.SaveLook(name, false)
-		self:SaveProviders()
-		self:BuildList()
-		frame:Close()
-		notification.AddLegacy('Saved "' .. name .. '".', NOTIFY_GENERIC, 3)
-	end
-
-	local cancel = PS.UI.Button(row, "Cancel", "Neutral", function() frame:Close() end)
-	cancel:Dock(RIGHT)
-	cancel:DockMargin(M.Gap, 0, 0, 0)
-	cancel:SetWide(math.Round(100 * S))
-
-	local save = PS.UI.Button(row, "Save", "Positive", Commit)
-	save:Dock(FILL)
-
-	entry.OnEnter = Commit
-	entry:RequestFocus()
+		end,
+	})
 end
 
 function PANEL:Init()

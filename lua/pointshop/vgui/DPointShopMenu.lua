@@ -145,6 +145,19 @@ function PANEL:Init()
 		-- admin button is conditional, so a fixed offset is wrong for one of the two cases.
 		draw.SimpleText(pointsText, "PS_Heading3", w - self.HeaderTextInset, h / 2,
 			PS.Theme.PointsText, TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
+
+		-- A worn loadout, said where it cannot be missed.
+		--
+		-- While one is on, it is what everyone sees, and the player's own equipped items sit
+		-- underneath it. Equipping a hat then looks like it did nothing, and a player who has
+		-- forgotten the loadout is on has no way to tell why. L.Active is only set once the
+		-- server has confirmed it, so this never claims a loadout that is not on.
+		local L = PS.Loadouts
+		local slot = L and L.Active and L.Slots[L.Active]
+		if slot then
+			draw.SimpleText("Wearing loadout: " .. (slot.name or ("Loadout " .. L.Active)), "PS_Default",
+				w / 2, h / 2, PS.Theme.PriceAfford, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+		end
 	end
 
 	-- Header buttons, laid out right to left: close, appearance, then admin if shown.
@@ -169,9 +182,10 @@ function PANEL:Init()
 		local btn = PS.UI.IconButton(self.Header, icon, style, onClick)
 		btn:Dock(RIGHT)
 
+		-- `style` may be a function, for a button whose look follows state.
 		btn.Paint = function(s, w, h)
 			local isGhost = PS.Theme.GetStyle and PS.Theme.GetStyle("Frame", "ghostClose")
-			local finalStyle = isGhost and "Clear" or style
+			local finalStyle = isGhost and "Clear" or (isfunction(style) and style() or style)
 			PS.Theme.PaintAction(s, w, h, PS.Theme.Action[finalStyle] or PS.Theme.Action.Neutral)
 			if type(icon) == "function" then icon(w, h) end
 		end
@@ -207,7 +221,15 @@ function PANEL:Init()
 	--
 	-- Toggles rather than stacks: pressing it twice should put it away, not build a second one
 	-- behind the first.
-	self.loadoutBtn = HeaderButton(GlyphIcon("wear"), "Neutral", function()
+	--
+	-- Lit while a loadout is worn, beside the header saying which, so the way to take it off is
+	-- right where the reminder is.
+	local function LoadoutStyle()
+		local L = PS.Loadouts
+		return (L and L.Active and L.Slots[L.Active]) and "Positive" or "Neutral"
+	end
+
+	self.loadoutBtn = HeaderButton(GlyphIcon("wear"), LoadoutStyle, function()
 		if IsValid(self.LoadoutPanel) then
 			self.LoadoutPanel:Retract()
 			self.LoadoutPanel = nil

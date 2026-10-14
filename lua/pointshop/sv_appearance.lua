@@ -188,7 +188,6 @@ end
 -- playermodel whether or not another one was about to replace it. It runs here only when the
 -- player genuinely ends up wearing no shop model at all.
 local function ClearModel(ply)
-	ply._PS_ActivePlayerModel = nil
 
 	local before = ply:GetModel()
 	hook.Run("PlayerSetModel", ply)
@@ -266,7 +265,8 @@ function PS:ApplyAppearance(ply)
 	-- alone while carrying the accessory base, and this function is now the single point every
 	-- player's appearance goes through -- an error here takes out everybody's, not one hat's.
 	if ITEM and ITEM.ApplyModelSettings then
-		ply._PS_ActivePlayerModel = ITEM.Model
+		-- Gamemodes read this through PS:WornModel. The old _PS_ActivePlayerModel flag, which
+		-- Bear Hunt's ModelFix timer read directly, is gone with the timer.
 		ply._PS_ShownModel = model.id
 
 		-- The visual half only. Persisting is the equip path's job, and a loadout must not

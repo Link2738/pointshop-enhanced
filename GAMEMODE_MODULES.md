@@ -1,11 +1,10 @@
-# PointShop gamemode modules
+# PointShop gamemode modules: design record
 
-Status: **design agreed, all decisions made** (2026-10-14). Nothing here is built yet. This replaces
-the earlier messages-only draft and covers audit finding M5. It will be built in one pass
-together with the refactor of the large shop files.
+**Looking for how to use the shop? Read [API.md](API.md) (reference) and
+[GAMEMODE_GUIDE.md](GAMEMODE_GUIDE.md) (connecting a gamemode).** This file is the design
+record: why the module system is shaped the way it is, the decisions taken, and the build log.
 
-This file is both the spec and the guide for writing a module. A short worked example is at
-the end.
+Status: **built** (2026-10-14), not yet tested in game. Covers audit finding M5.
 
 ## Why
 
@@ -220,23 +219,68 @@ goes. The worked example below is the Bear Hunt version.
 
 ## Read API
 
-Gamemodes use these and never read `PS_Items`, `PS.Items` internals or any `_PS_` field. All
-answers are table lookups. The shop keeps per-player indexes and updates them on equip and
-holster, not on every call.
+Gamemodes use these and never read `PS_Items`, `PS.Items` internals or any `_PS_` field, so
+the shop is free to change how it stores things. Defined in `lua/pointshop/sh_api.lua` unless
+noted.
 
-| Function | Returns |
+**Cost.** Every answer is a table lookup. The per-player answers come from an index the shop
+builds the first time it is asked about a player. The shop drops it at every line that changes
+that player's inventory, and the next question rebuilds it. So an answer is never stale, even
+inside a `PS_ItemUpdated` listener, and a question asked every tick
+(`PlayerCanPickupWeapon`) costs one lookup, not a loop over the inventory.
+
+Always guard calls with `if PS and PS.X then`, so the gamemode still runs without the shop
+installed.
+
+### Items
+
+Both realms.
+
+| Call | Returns |
 |---|---|
-| `PS:ItemInfo(id)` | `{ name, type, model, folder }` for an item, so a seam can recognise one without reading `PS.Items`. |
-| `PS:HasItem(ply, id)` | Owns it. |
-| `PS:HasEquipped(ply, id)` | Has it equipped. |
-| `PS:EquippedItems(ply, type)` | List of equipped item IDs, optionally filtered by `"playermodel"`, `"accessory"`, `"trail"` or `"swep"`. |
-| `PS:WornModel(ply)` | The item ID of the shop model the player is wearing, or nil. Replaces `_PS_ActivePlayerModel`. |
-| `PS:IsShopWeapon(class)` | The shop sells this weapon class. |
-| `PS:IsEquippedWeapon(ply, class)` | The player has a shop item equipped that gives this class. Replaces the three inventory loops. |
-| `PS:ReapplyWeapons(ply)` | Gives the player's equipped shop weapons again, for example after the gamemode strips weapons. |
+| `PS:ItemInfo(id)` | `{ name, type, model, folder }`, or nil if there is no such item. `folder` is the category folder (`"playermodels_bears"`), the name modules use for categories. A fresh table each call. |
+| `PS.ItemType(ITEM)` | `"playermodel"`, `"accessory"`, `"trail"`, `"swep"` or `"other"` for an item table. Takes the item itself; from a gamemode, use `PS:ItemInfo(id).type`. |
+| `PS:IsShopWeapon(class)` | True if the shop sells an item that gives this weapon class. Rebuilt when items reload. |
 
-Write-side calls stay as they are: `ply:PS_GivePoints(n)`, `ply:PS_TakePoints(n)`,
-`ply:PS_NotifyMsg(key, ...)`, `PS:ApplyAppearance(ply)`.
+### Players
+
+Server only.
+
+| Call | Returns |
+|---|---|
+| `PS:HasItem(ply, id)` | True if the player owns the item. |
+| `PS:HasEquipped(ply, id)` | True if the player has it equipped. |
+| `PS:EquippedItems(ply, type)` | Sorted list of equipped item IDs. With `type` (as `ItemType`), only that type. A copy, safe to keep or change. |
+| `PS:IsEquippedWeapon(ply, class)` | True if the player has a shop item equipped that gives this weapon class. |
+| `PS:WornModel(ply)` | Item ID of the shop playermodel the player is wearing, or nil when they wear the gamemode's own model. |
+
+### Calls a gamemode makes
+
+Server only.
+
+| Call | Does |
+|---|---|
+| `PS:PlayerReady(ply)` | Gives the player their shop look and items. Call it at the end of `GM:PlayerSpawn` when the module sets `readySignal = true` (see Ready). Safe to call more than once. Defined in `sv_player_extension.lua`. |
+| `PS:ReapplyWeapons(ply)` | Gives the player their equipped shop weapons again, for example after the gamemode strips weapons. Each item's own rules apply, so a weapon is not given twice. |
+| `PS:ApplyAppearance(ply)` | Re-applies the player's look without touching items. `PlayerReady` already does this; use it alone only when something changed the look and nothing else. Defined in `sv_appearance.lua`. |
+
+### Points and notifications
+
+Server only, on the player. Defined in `sv_player_extension.lua`. Bots have no shop account, so
+these change nothing in storage for them.
+
+| Call | Does |
+|---|---|
+| `ply:PS_GivePoints(n)` / `ply:PS_TakePoints(n)` / `ply:PS_SetPoints(n)` | Changes the player's points and saves them. |
+| `ply:PS_GetPoints()` | The player's points. |
+| `ply:PS_NotifyMsg(key, ...)` | Shows the player a notification by key: the shop's own (`notify.*`) or one the module declared (see Messages). An unknown key is shown as raw text. |
+
+### Other shared values
+
+| Call | Realm | Returns |
+|---|---|---|
+| `PS.Movement.Get(key)` | server | The owner-set movement value for `"JumpPower"`, `"StepSize"`, `"AirAccelerate"` or `"Gravity"`, from the shop's movement panel. Defined in `sv_movement.lua`. |
+| `PS_IsItemDefaultOwner(ply)` | both | True if the player is a server owner, by the same rule the shop's owner tools use. For a gamemode's own owner-only tools. Defined in `ps_item_defaults.lua`. |
 
 ## Events
 
@@ -284,8 +328,8 @@ messages = {
   numbered after them in sorted key order. Both realms read the same file, so they always agree.
   Adding a message renumbers the ones after it. That is harmless, since IDs are never stored,
   but always send by key, never by number.
-- **There is a limit.** IDs are 6 bits, 64 in all. The shop keeps 30 (its own 29 plus the
-  shared taunt reward), which leaves a module 34. An entry past the limit is rejected with an
+- **There is a limit.** IDs are 6 bits, 64 in all. The shop keeps 31 (its own messages, the
+  shared taunt reward and the loadout reminder), which leaves a module 33. An entry past the limit is rejected with an
   error.
 
 The taunt reward stays a shop message, `notify.taunt_reward`. A taunt is a taunt in every
@@ -347,10 +391,29 @@ Updated as each piece lands, so work can resume after an interruption.
 - [x] **Stage 2 (shop):** `CanAct` (`PS_CanPerformAction`), `Ready` (`PS_PlayerSpawn` /
   `PS:PlayerReady`) and `Wear` (`PickModel` in `sv_appearance.lua`) routed through seams. The
   spawn path uses the shop's own silent rule, not `CanAct`.
-- [ ] **Stage 3 (gamemodes):** `pointshop.lua` in Bear Hunt, Hide and Seek and Murder.
-- [ ] **Stage 4 (gamemodes):** read API in place of inventory loops; ModelFix and
-  `_PS_ActivePlayerModel` gone; announcements, round text and trail risk moved in.
-- [ ] **Stage 5 (shop):** delete what moved.
+- [x] **Stages 3 and 4 (gamemodes)**, done per gamemode: `pointshop.lua`; ready signal; read API
+  in place of inventory loops; announcements, round text, reward messages and trail risk moved
+  in.
+  - [x] Bear Hunt. `pointshop.lua` (Wear seam), `sh_messages.lua` (`Bear.Announce`, `Bear.RR`),
+    `libs/sv_trail_risk.lua`, `PS:PlayerReady` at the end of `GM:PlayerSpawn`, alpha scale on
+    `PS_AppearanceApplied`. ModelFix and the five direct bear-model sets removed. `ann.bear_afk`
+    now registered and worded.
+  - [x] Hide and Seek. `pointshop.lua` (profile moved in, plus messages), `sh_messages.lua`
+    (`HAS.Announce`, `HAS.RR`), `libs/sv_trail_risk.lua`, `PS:PlayerReady` at the end of
+    `GM:PlayerSpawn`, weapon check on the read API.
+  - [x] Murder. `pointshop.lua` (profile moved in), `PS:PlayerReady` at the end of
+    `GM:PlayerSpawn`, weapon and shop-damage checks on the read API. No `CanAct` seam: nothing
+    asked for one.
+- Shop changes made along the way: `PS_AppearanceApplied` event; `PlayerReady` applies the
+  appearance before items (a powerup's scale survived no model change); the team-change timer
+  gives way to `readySignal`; `CanAct` skips re-checks of a worn loadout (`worn` flag); the API
+  index is dropped at every inventory write.
+- [x] **Stage 5 (shop):** deleted `RRTEXT_*`, `PS_ResolveRRText`, `PS_ANNOUNCE`,
+  `PS_BroadcastAnnouncement` and the `GM_Announcement` receiver; reward message IDs 29-38 (the
+  taunt reward moved down to 29); the moved templates from all 32 language files; the profiles
+  `bear_hunt.lua`, `hideandseek.lua` and `murder_enhanced.lua`; and
+  `autorun/server/sv_trail_risk_reward.lua`. The shop no longer reads any gamemode global.
+- [ ] **Not yet tested in game.** Needs a full server restart.
 
 ## Building it, in one pass
 
@@ -409,14 +472,15 @@ return {
 ```
 
 Most of the time this seam returns nothing and the shop's pick stands. It only steps in when
-the shop's model does not line up with the team. Together with the team-change paths calling
-`PS:PlayerReady(ply)` instead of `SetModel`, the ModelFix timer and `_PS_ActivePlayerModel`
-both go.
+the shop's model does not line up with the team. Bear Hunt's team changes all respawn the
+player, and the spawn ends in `PS:PlayerReady(ply)`, so the direct `SetModel` calls they used
+to make went too, and with them the ModelFix timer and `_PS_ActivePlayerModel`.
 
 ## Found while designing this
 
-- **`ann.bear_afk` is not registered.** Bear Hunt sends it (`init.lua:837`), but it is missing
-  from `PS_ANNOUNCE`, so it is silently dropped.
+- **`ann.bear_afk` was not registered (FIXED 2026-10-14).** Bear Hunt sent it, but it was
+  missing from `PS_ANNOUNCE`, so it was silently dropped. It is `bear_afk` in Bear Hunt's own
+  `sh_messages.lua` now, with wording in all 32 language files.
 - **The Bear Hunt and Hide and Seek language loaders never found their files (FIXED
   2026-10-14).** Confirmed in game: "Normal Round" never appeared in chat. Both loaders now use
   `<folder>/gamemode/lang`, as Murder's does, so translations and round announcements load.

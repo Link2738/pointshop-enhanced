@@ -43,20 +43,14 @@ PS_MOVEKEY_REV = {}
 for k, v in pairs(PS_MOVEKEY) do PS_MOVEKEY_REV[v] = k end
 
 -- ============================================================================
--- RR TEXT IDS — 3 bits, 0 = clear
--- ============================================================================
-
-RRTEXT_NONE              = 0
-RRTEXT_VICTIMS_WIN       = 1
-RRTEXT_BEAR_WIN          = 2
-RRTEXT_DRAW              = 3
-RRTEXT_BEAR_WIN_INFECT   = 4
-RRTEXT_HIDERS_WIN        = 5
-RRTEXT_SEEKERS_WIN       = 6
-RRTEXT_HAS_DRAW          = 7
-
--- ============================================================================
 -- MESSAGE REGISTRY — PS_Notify message IDs, 6 bits (0-63)
+--
+-- The shop's own messages, at fixed IDs. A gamemode's module adds its own after these
+-- (PS:RegisterModuleMessages in sh_gamemodes.lua), in sorted key order.
+--
+-- Round rewards, round announcements and the round result banner used to be registered here
+-- too, for Bear Hunt and Hide and Seek by name. They belong to the gamemodes and moved there
+-- (GAMEMODE_MODULES.md, audit finding M5).
 -- ============================================================================
 
 PS_MSG = PS_MSG or {}
@@ -111,47 +105,12 @@ Reg(26, "notify.admin_gave_points",      {"s", "u"})  -- admin name, amount
 Reg(27, "notify.admin_took_points",      {"s", "u"})  -- admin name, amount
 Reg(28, "notify.admin_set_points",       {"s", "u"})  -- admin name, amount
 
--- Gamemode round rewards (Bear Hunt)
-Reg(29, "notify.survived",              {"u", "s"})   -- pts, trail msg
-Reg(30, "notify.total_infection",        {})
-Reg(31, "notify.victims_win",            {"u", "s"})  -- pts, trail msg
-Reg(32, "notify.bear_wins",              {"u"})       -- pts
-Reg(33, "notify.death_payout",           {"u", "u", "u", "u", "s"}) -- timePts, killPts, total, seconds, trail msg
-Reg(34, "notify.lms_jackpot",            {"u"})       -- bear count
-Reg(35, "notify.lms_bonus",             {"u", "u"})  -- bear count, perBear pts
+-- Taunt. Generic: points for taunting, in any gamemode that pays for it.
+Reg(29, "notify.taunt_reward",           {"u", "s"})  -- pts, trail msg
 
--- Gamemode round rewards (HaS)
-Reg(36, "notify.stayed_hidden",          {"u", "s"})  -- pts, trail msg
-Reg(37, "notify.everyone_found",         {})
-Reg(38, "notify.caught_payout",          {"u", "u", "s"}) -- seconds, timePts, trail msg
-
--- Taunt
-Reg(39, "notify.taunt_reward",           {"u", "s"})  -- pts, trail msg
-
--- ============================================================================
--- ANNOUNCEMENT REGISTRY — GM_Announcement IDs, 6 bits (0-63)
--- ============================================================================
-
-PS_ANNOUNCE = PS_ANNOUNCE or {}
-
-local function RegAnn(id, key, params)
-	PS_ANNOUNCE[id] = { key = key, params = params or {} }
-	PS_ANNOUNCE[key] = id
-end
-
--- Bear Hunt announcements
-RegAnn(1,  "ann.normal_round",          {})
-RegAnn(2,  "ann.infection_round",       {"s"})         -- player name
-RegAnn(3,  "ann.last_man_standing",     {"s"})         -- player name
-RegAnn(4,  "ann.second_wind",           {})
-RegAnn(5,  "ann.player_left",           {"s"})         -- player name
-RegAnn(6,  "ann.new_bear",              {"s"})         -- player name
-
--- HaS announcements
-RegAnn(7,  "ann.seeker_chosen",         {"s", "u"})    -- player name, blind seconds
-RegAnn(8,  "ann.seeker_can_see",        {})
-RegAnn(9,  "ann.seeker_afk",            {"s"})         -- player name
-RegAnn(10, "ann.player_left_has",       {"s"})         -- player name
+-- An appearance item equipped or holstered while a loadout is worn: it changes what the player
+-- owns, and the loadout stays on top, so nothing visible happens.
+Reg(30, "notify.loadout_worn",           {})
 
 -- ============================================================================
 -- ITEM INDEX — built at runtime after LoadItems()
@@ -265,68 +224,3 @@ if CLIENT then
 	end, "PS_ReloadNotifyLang")
 end
 
--- ============================================================================
--- RRTEXT RESOLVER — client-side lookup from lang tables
--- ============================================================================
-
-if CLIENT then
-	function PS_ResolveRRText(id)
-		local lookup = {
-			[RRTEXT_NONE]            = "",
-			[RRTEXT_VICTIMS_WIN]     = BearLang and BearLang.VictimsWin or "Victims Win!",
-			[RRTEXT_BEAR_WIN]        = BearLang and BearLang.BearWin or "Bear Wins!",
-			[RRTEXT_DRAW]            = BearLang and BearLang.DrawRnd or "Draw!",
-			[RRTEXT_BEAR_WIN_INFECT] = (BearLang and BearLang.BearWin or "Bear Wins!") .. " (Total Infection!)",
-			[RRTEXT_HIDERS_WIN]      = HASLang and HASLang.HidersWin or "Hiders Win!",
-			[RRTEXT_SEEKERS_WIN]     = HASLang and HASLang.SeekersWin or "Seekers Win!",
-			[RRTEXT_HAS_DRAW]        = HASLang and HASLang.DrawRnd or "Draw!",
-		}
-		return lookup[id] or ""
-	end
-end
-
--- ============================================================================
--- GM_ANNOUNCEMENT — server broadcast + client receiver
--- ============================================================================
-
-if SERVER then
-	function PS_BroadcastAnnouncement(annKey, ...)
-		local id = PS_ANNOUNCE[annKey]
-		if not id then return end
-		local def = PS_ANNOUNCE[id]
-		local args = {...}
-
-		net.Start("GM_Announcement")
-			net.WriteUInt(id, 6)
-			for i, ptype in ipairs(def.params) do
-				if ptype == "s" then
-					net.WriteString(tostring(args[i] or ""))
-				elseif ptype == "u" then
-					net.WriteUInt(tonumber(args[i]) or 0, 24)
-				end
-			end
-		net.Broadcast()
-	end
-end
-
-if CLIENT then
-	net.Receive("GM_Announcement", function()
-		local annID = net.ReadUInt(6)
-		local def = PS_ANNOUNCE[annID]
-		if not def then return end
-
-		local params = {}
-		for i, ptype in ipairs(def.params) do
-			if ptype == "s" then
-				params[i] = net.ReadString()
-			elseif ptype == "u" then
-				params[i] = net.ReadUInt(24)
-			end
-		end
-
-		local tpl = PS_ANNOUNCE_TEMPLATES and PS_ANNOUNCE_TEMPLATES[def.key]
-		if tpl then
-			chat.AddText(Color(255, 200, 50), tpl(params))
-		end
-	end)
-end

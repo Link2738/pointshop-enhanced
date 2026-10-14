@@ -19,26 +19,50 @@ PS.Loadouts = PS.Loadouts or {}
 
 local L = PS.Loadouts
 
--- One file per slot, named after the slot number.
+-- One file per slot, named after the slot number, in a folder per server.
 --
 -- The folder is the list, and the names are the slots -- so trying someone else's loadout is
 -- dropping their file in and renaming it to the slot you want it in. A single blob could not
 -- do that: you would have to open it, find the right entry, and paste theirs over it.
 --
--- Which is also why the active slot does NOT live in there. The folder holds exactly 1.json
--- through 8.json and nothing else, so there is never a question about what a file in it is.
-local DIR       = "pointshop/loadouts"
-local DATA_PATH = "pointshop/loadouts.json"   -- the active slot, and nothing else
+-- Per server because a client's data folder is shared by every server it joins. One shared
+-- list meant a loadout made here was offered on any other server running this shop, against
+-- that server's items, and refused piece by piece there.
+--
+--   pointshop/loadouts/<server>/1.json .. 8.json    the slots, and nothing else
+--   pointshop/loadouts.json                          { servers = { [<server>] = active slot } }
+--
+-- The active slot is kept out of the slot folders so each one holds exactly 1.json to 8.json
+-- and there is never a question about what a file in it is.
+local ROOT        = "pointshop/loadouts"
+local ACTIVE_PATH = "pointshop/loadouts.json"
+
+-- This server's folder name: its address, made safe for a path ("1.2.3.4:27015" becomes
+-- "1_2_3_4_27015"). The address rather than the hostname, which owners rename.
+--
+-- Asked each time rather than captured at load, so it can never be a value read before the
+-- connection was up.
+local function ServerKey()
+	local addr = game.GetIPAddress and game.GetIPAddress() or ""
+	addr = string.gsub(addr or "", "[^%w%-]", "_")
+	return addr ~= "" and addr or "default"
+end
+
+local function Dir()
+	return ROOT .. "/" .. ServerKey()
+end
 
 local function SlotFile(i)
-	return DIR .. "/" .. i .. ".json"
+	return Dir() .. "/" .. i .. ".json"
 end
 
 -- Eight is a decision, not a limit of the format: a fixed set of slots keeps the panel a
 -- simple list and bounds what the server validates on each apply.
 L.MAX = 8
 
--- { [1] = { name, model, colour = {r,g,b}, useColor2, items = { {id, mods}, ... } }, ... }
+-- { [1] = { name, items = { { id, mods }, ... } }, ... }
+--
+-- Slots saved by older builds may also carry model, colour and useColor2. Nothing reads them.
 L.Slots  = {}
 L.Active = nil
 
@@ -50,13 +74,48 @@ L.Refused = {}
 -- ============================================================================
 
 local function ReadStored()
-	if not file.Exists(DATA_PATH, "DATA") then return {} end
+	if not file.Exists(ACTIVE_PATH, "DATA") then return {} end
 
-	local raw = file.Read(DATA_PATH, "DATA")
+	local raw = file.Read(ACTIVE_PATH, "DATA")
 	if not raw or raw == "" then return {} end
 
 	local ok, tbl = pcall(util.JSONToTable, raw)
 	return (ok and istable(tbl)) and tbl or {}
+end
+
+local function EnsureDir()
+	if not file.IsDir("pointshop", "DATA") then file.CreateDir("pointshop") end
+	if not file.IsDir(ROOT, "DATA") then file.CreateDir(ROOT) end
+	if not file.IsDir(Dir(), "DATA") then file.CreateDir(Dir()) end
+end
+
+-- Moves loadouts from before they were kept per server into this server's folder, once.
+--
+-- Before, the slots sat directly in pointshop/loadouts/ and pointshop/loadouts.json held
+-- { active = n }. They were almost certainly made on the server the player plays on, so the
+-- first server joined after the change takes them. Only if that server has no folder yet:
+-- loadouts already kept per server are never overwritten.
+local function MigrateShared()
+	if file.IsDir(Dir(), "DATA") then return end
+
+	local moved = false
+	for i = 1, L.MAX do
+		local old = ROOT .. "/" .. i .. ".json"
+		local raw = file.Read(old, "DATA")
+		if raw and raw ~= "" then
+			EnsureDir()
+			file.Write(SlotFile(i), raw)
+			file.Delete(old)
+			moved = true
+		end
+	end
+
+	local stored = ReadStored()
+	if isnumber(stored.active) or stored.active == false then
+		local servers = istable(stored.servers) and stored.servers or {}
+		if moved and isnumber(stored.active) then servers[ServerKey()] = stored.active end
+		file.Write(ACTIVE_PATH, util.TableToJSON({ servers = servers }, true))
+	end
 end
 
 -- Written outright, NOT merged into what is already there.
@@ -74,9 +133,15 @@ end
 local function WriteActive(active)
 	if not file.IsDir("pointshop", "DATA") then file.CreateDir("pointshop") end
 
+	-- One entry per server, so this file is read and the other servers' entries kept.
+	--
 	-- `false` rather than an absent key, so "nothing is worn" is a value the file states
 	-- rather than one the reader has to infer from a gap.
-	file.Write(DATA_PATH, util.TableToJSON({ active = active or false }, true))
+	local stored = ReadStored()
+	local servers = istable(stored.servers) and stored.servers or {}
+	servers[ServerKey()] = active or false
+
+	file.Write(ACTIVE_PATH, util.TableToJSON({ servers = servers }, true))
 end
 
 -- A slot per file: written when it holds something, deleted when it does not.
@@ -85,8 +150,7 @@ end
 -- truth about what you have -- an 8.json left behind by a slot you cleared would come back
 -- the next time anything reloaded.
 function L.Save()
-	if not file.IsDir("pointshop", "DATA") then file.CreateDir("pointshop") end
-	if not file.IsDir(DIR, "DATA") then file.CreateDir(DIR) end
+	EnsureDir()
 
 	for i = 1, L.MAX do
 		local path = SlotFile(i)
@@ -106,6 +170,8 @@ end
 -- folder mid-session is picked up rather than needing a restart -- which is the whole point
 -- of the folder being the list.
 function L.Load()
+	MigrateShared()
+
 	L.Slots = {}
 
 	for i = 1, L.MAX do
@@ -120,7 +186,8 @@ function L.Load()
 	end
 
 	local stored = ReadStored()
-	L.Active = isnumber(stored.active) and stored.active or nil
+	local active = istable(stored.servers) and stored.servers[ServerKey()]
+	L.Active = isnumber(active) and active or nil
 	if L.Active and not L.Slots[L.Active] then L.Active = nil end
 end
 
@@ -233,9 +300,44 @@ end
 -- APPLY
 -- ============================================================================
 
-function L.Apply(index)
+-- Longest name kept. The panel row has room for about this much.
+L.NAME_MAX = 32
+
+function L.Rename(index, name)
 	local slot = L.Slots[index]
 	if not slot then return end
+	name = string.sub(string.Trim(tostring(name or "")), 1, L.NAME_MAX)
+	if name == "" then return end
+
+	slot.name = name
+	L.Save()
+end
+
+-- A slot sent to the server and not yet answered. Shown as "putting on", not "worn": the
+-- server may refuse the whole loadout, and marking it worn before it said so showed a loadout
+-- as on that was not.
+L.Pending = nil
+
+-- The server drops an apply or clear sent within a second of the last one, without answering
+-- (PS.RateLimit, "loadout"). So this side waits the same second rather than sending something
+-- that would be silently lost and leave the slot pending.
+local COOLDOWN = 1.05
+local lastSent = 0
+
+-- And gives up waiting after this long, in case an answer is lost anyway.
+local PENDING_TIMEOUT = 5
+
+local function CanSend()
+	if RealTime() - lastSent < COOLDOWN then return false end
+	lastSent = RealTime()
+	return true
+end
+
+-- Returns false when nothing was sent: no such slot, or too soon after the last send.
+function L.Apply(index)
+	local slot = L.Slots[index]
+	if not slot then return false end
+	if not CanSend() then return false end
 
 	-- Items only. The colour is in the playermodel entry's own modifiers, which are in this
 	-- table already, and the channel is ITEM.UseColor2Proxy from the shared item table -- so
@@ -244,17 +346,31 @@ function L.Apply(index)
 		net.WriteTable(slot.items)
 	net.SendToServer()
 
-	L.Active = index
-	L.Save()
+	-- Worn once the server answers (PS_Loadout_Result below), not now.
+	L.Pending = index
+	timer.Create("PS_LoadoutPending", PENDING_TIMEOUT, 1, function()
+		if L.Pending == index then
+			L.Pending = nil
+			hook.Run("PS_LoadoutResult", L.Refused)
+		end
+	end)
+	return true
 end
 
+-- Returns false when it was too soon after the last send and nothing happened.
 function L.Clear()
+	if not CanSend() then return false end
+
 	net.Start("PS_Loadout_Clear")
 	net.SendToServer()
 
+	-- Not waited on: clearing always succeeds on the server, and the throttle above keeps it
+	-- from being dropped.
 	L.Active = nil
+	L.Pending = nil
 	L.Refused = {}
 	L.Save()
+	return true
 end
 
 net.Receive("PS_Loadout_Result", function()
@@ -270,13 +386,26 @@ net.Receive("PS_Loadout_Result", function()
 	-- No sound. This can fire on a round change or a forced team swap -- things the player did
 	-- not do -- and a noise for something they did not ask for is the kind of thing that is
 	-- charming once and grating by the tenth round.
+	-- The answer to an apply this client sent: now, and only now, it is worn. The same message
+	-- also arrives unasked, when the server re-checks a worn loadout after a sale or a respawn;
+	-- with nothing pending, that one only reports.
+	local pending = L.Pending
+	L.Pending = nil
+	timer.Remove("PS_LoadoutPending")
+
 	if blocked then
 		notification.AddLegacy("You cannot use that loadout right now.", NOTIFY_ERROR, 4)
-		L.Active = nil
-		L.Save()
-	elseif istable(refused) and #refused > 0 then
-		notification.AddLegacy("Some items could not be equipped right now.", NOTIFY_HINT, 4)
+		-- Nothing went on, so whatever the server shows is still what it showed before. An
+		-- apply of a different slot leaves the old one worn; a re-check that emptied the worn
+		-- one means nothing is worn.
+		if not pending or pending == L.Active then L.Active = nil end
+	else
+		if pending then L.Active = pending end
+		if istable(refused) and #refused > 0 then
+			notification.AddLegacy("Some items could not be equipped right now.", NOTIFY_HINT, 4)
+		end
 	end
+	L.Save()
 
 	L.Refused = {}
 	if istable(refused) then
