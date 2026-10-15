@@ -58,6 +58,7 @@ net.Receive("PS_Appearance_Sync", function()
     -- 8 bits, matching the writer in sv_appearance.lua. This carries the owned set as well
     -- as a loadout, and nothing caps the owned set at 24.
     local count = net.ReadUInt(8)
+    local shown = {}
 
     for _ = 1, count do
         local itemID = PS_ReadItemID()
@@ -66,7 +67,12 @@ net.Receive("PS_Appearance_Sync", function()
         -- Read before the validity check, always: the fields are positional, so skipping
         -- one leaves every entry after it reading the wrong bits.
         if IsValid(ply) then StoreMods(ply, itemID, mods) end
+        shown[#shown + 1] = itemID
     end
+
+    -- The set itself, which PS_AccessoryCustomizations cannot give (it only ever gains
+    -- entries). Read by Player:PS_RefreshEquippedItems to put back exactly this.
+    if IsValid(ply) then ply.PS_ShownAccessories = shown end
 end)
 
 concommand.Add("ps_customization_ping", function()

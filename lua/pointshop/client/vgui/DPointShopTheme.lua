@@ -451,30 +451,30 @@ function PANEL:Init()
 	self._activeProvider = 1
 	self.Providers = CollectProviders()
 
-	self.Master = Framework.UI.HBox(self)
+	self.Master = PS.UI.HBox(self)
 	self.Master:Dock(FILL)
 	self.Master:DockMargin(M.Margin, M.Margin, M.Margin, M.Margin)
 	self.Master:SetGap(M.Margin)
 
 	-- Left Column (Settings)
-	self.SettingsCol = Framework.UI.VBox(self.Master)
+	self.SettingsCol = PS.UI.VBox(self.Master)
 	self.Master:AddNode(self.SettingsCol, 0, math.Round(350 * S))
 
 	-- Right Column (Preview)
-	self.PreviewCol = Framework.UI.VBox(self.Master)
+	self.PreviewCol = PS.UI.VBox(self.Master)
 	self.Master:AddNode(self.PreviewCol, 1)
 
 	self.SubTabH = math.Round(30 * S)
 	self.SubGap = math.Round(8 * S)
 
-	self.MasterTabRow = Framework.UI.HBox(self.SettingsCol)
+	self.MasterTabRow = PS.UI.HBox(self.SettingsCol)
 	self.SettingsCol:AddNode(self.MasterTabRow, 0, self.SubTabH)
 
 	local mSpacer = vgui.Create("DPanel", self.SettingsCol)
 	mSpacer.Paint = function() end
 	self.SettingsCol:AddNode(mSpacer, 0, self.SubGap)
 
-	self.PreviewSubTabs = Framework.UI.HBox(self.PreviewCol)
+	self.PreviewSubTabs = PS.UI.HBox(self.PreviewCol)
 	self.PreviewCol:AddNode(self.PreviewSubTabs, 0, self.SubTabH)
 
 	local pSpacer = vgui.Create("DPanel", self.PreviewCol)
@@ -488,7 +488,7 @@ function PANEL:Init()
 	self:BuildMasterTabs()
 	
 	-- Advanced / Base Hue Row
-	self.OptionsRow = Framework.UI.HBox(self.SettingsCol)
+	self.OptionsRow = PS.UI.HBox(self.SettingsCol)
 	self.OptionsRow:SetGap(M.Gap)
 	self.SettingsCol:AddNode(self.OptionsRow, 0, math.Round(20 * S))
 	self.SettingsCol:AddNode(vgui.Create("DPanel", self.SettingsCol), 0, math.Round(4 * S)).Paint = function() end -- spacer
@@ -526,7 +526,7 @@ function PANEL:Init()
 	self.SettingsList.Paint = function(_, pw, ph) PS.Theme.PaintListBox(pw, ph) end
 
 	-- Inner VBox for the scroll panel
-	self.ListInner = Framework.UI.VBox(self.SettingsList)
+	self.ListInner = PS.UI.VBox(self.SettingsList)
 	self.ListInner:Dock(TOP)
 
 	self.OwnerLabelH = math.Round(16 * S)
@@ -534,13 +534,13 @@ function PANEL:Init()
 		and (self.OwnerLabelH + M.Gap + M.ButtonH + M.Gap) or 0
 
 	if self.OwnerBlockH > 0 then
-		self.OwnerCol = Framework.UI.VBox(self.SettingsCol)
+		self.OwnerCol = PS.UI.VBox(self.SettingsCol)
 		self.OwnerCol:SetGap(M.Gap)
 		self.SettingsCol:AddNode(self.OwnerCol, 0, self.OwnerBlockH)
 	end
 
 	-- Footer Row
-	self.FooterCol = Framework.UI.VBox(self.SettingsCol)
+	self.FooterCol = PS.UI.VBox(self.SettingsCol)
 	self.SettingsCol:AddNode(self.FooterCol, 0, M.ButtonH)
 
 	-- Deferred one frame: the flex layout has not run yet, so PreviewBody is 0×0. The mock
@@ -884,7 +884,7 @@ function PANEL:BuildFooter()
 	local M = PS.Theme.Metrics
 	local provider = self.Providers[self._activeProvider or 1]
 	
-	local actions = Framework.UI.HBox(self.FooterCol)
+	local actions = PS.UI.HBox(self.FooterCol)
 	actions:SetGap(M.Gap)
 	self.FooterCol:AddNode(actions, 0, M.ButtonH)
 

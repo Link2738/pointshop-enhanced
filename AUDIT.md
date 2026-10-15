@@ -2,8 +2,8 @@
 
 Date: 2026-10-14. Scope: `lua/` of this addon as it stands on the server today.
 
-Replaces `AUDIT_FINDINGS.md`, `REVIEW_BRIEF.md` and `UI_AUDIT.md`, which are out of date. Those
-get deleted once the new README covers what they described.
+Replaces `AUDIT_FINDINGS.md`, `REVIEW_BRIEF.md` and `UI_AUDIT.md`, which were out of date and
+were deleted in refactor stage 7 (they remain in git history).
 
 ## Coverage
 

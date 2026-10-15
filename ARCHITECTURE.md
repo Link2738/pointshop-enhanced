@@ -75,6 +75,7 @@ lua/
       cl_theme_state.lua             persistence, presets, scaling, fonts, looks, save and load
       cl_theme_server.lua            the server's theme, cached on disk and hash-checked
       cl_theme_classic.lua, cl_theme_crimson.lua   presets
+      cl_ui_core.lua                 UI.State (observable table), UI.VBox / UI.HBox (flex layout)
       cl_ui.lua                      widget layer
       vgui/*.lua                     panels. Two are split into parts that the main file
                                      includes itself: DPointShopItemCustomization (_Accessory,
@@ -89,8 +90,7 @@ lua/
 Files are grouped by the realm they run on; the `sv_`/`cl_`/`sh_` prefixes stay because error
 messages and editor tabs show only the file name. Every file under `shared/`, `server/` and
 `client/` is included and sent by its full path (`pointshop/server/sv_equip.lua`), never a
-relative one. The UI framework prototype (`cl_framework.lua`, `vgui/DPointShopAuthModule.lua`,
-`vgui/DPointShopFrameworkTest.lua`) is still in the old places until it is deleted.
+relative one.
 
 ## 2. Load order
 
@@ -129,7 +129,7 @@ functions and register handlers and hooks.
 
 The same shape: `autorun/pointshop.lua` includes `pointshop/cl_init.lua`, which includes
 `sh_init`, `sh_gamemodes`, `sh_api`, `sh_theme_sync`, `cl_player_extension`, the theme files,
-`cl_ui`, `cl_loadout`, `cl_movement`, `ps_item_defaults`, `ps_removal_queue`,
+`cl_ui_core`, `cl_ui`, `cl_loadout`, `cl_movement`, `ps_item_defaults`, `ps_removal_queue`,
 `cl_customization`, `cl_accessory_sync`, the panels (including the customization and owner
 defaults panels), then `cl_sync` and `cl_accessory_draw` (in that order: the draw file reads
 `cl_sync`'s model queue, `PS._internal.PendingModels`, at load). `cl_init.lua` itself keeps the
@@ -175,6 +175,11 @@ The local player has `PS_Points` and `PS_Items` (from `PS_Items`, `PS_ItemDelta`
 `PS_Points`). Other players' inventories are never sent; for them the client only knows which
 accessories to draw (`PS.ClientsideModels[ply]`, entity per item) and their settings
 (`PS_AccessoryCustomizations[ply][item_id]`).
+
+For every player, local included, `ply.PS_ShownAccessories` is the list of item IDs in the last
+`PS_Appearance_Sync`: the accessories the server says are shown. `PS_AccessoryCustomizations`
+only ever gains entries, so it cannot answer that. `Player:PS_RefreshEquippedItems` (used when
+the inspector closes) rebuilds the models from this list.
 
 ## 4. Storage
 
@@ -288,6 +293,8 @@ given as a `Vector` or as the string a Vector becomes in JSON (`"[1 1 1]"`, 0 to
 | `pointshop/movement.json` | server | `{ JumpPower, StepSize, AirAccelerate, Gravity }`. |
 | `pointshop/theme.json` | client | The player's own palette. |
 | `pointshop/theme_server.json` | client | Cache of the server palette. |
+| `pointshop/themes/<name>.json` | client | The player's named looks. |
+| `pointshop_debug/<realm>_pointshop_<date>.txt` | both | Debug log, only while `PS.Config.Debug` is on. |
 | `pointshop/loadouts.json` | client | `{ servers = { [<server>] = slot or false } }`: which slot is worn, per server. |
 | `pointshop/loadouts/<server>/<1-8>.json` | client | One loadout per file, per server. `<server>` is the server's address with every character other than letters, digits and `-` replaced by `_` (`1.2.3.4:27015` → `1_2_3_4_27015`). |
 

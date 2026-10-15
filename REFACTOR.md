@@ -67,10 +67,10 @@ work can resume after an interruption. Agreed 2026-10-14.
     mocks, into their own files.
   - `cl_ui.lua` (1,115): reviewed last, split only if needed.
 
-- [ ] **7. Cleanup and docs.**
+- [x] **7. Cleanup and docs.**
   - Remove the UI framework prototype: `cl_framework.lua`, `vgui/DPointShopAuthModule.lua`,
-    `vgui/DPointShopFrameworkTest.lua`. It was the prototype for the current shop UI and nothing
-    uses it.
+    `vgui/DPointShopFrameworkTest.lua`. It was the prototype for the current shop UI. (Wrong:
+    parts of it were still used; see the log.)
   - Debug log folder `data/bear_debug/` becomes `data/pointshop_debug/`.
   - README (what the addon is, layout, links to `API.md`, `GAMEMODE_GUIDE.md`,
     `ARCHITECTURE.md`). Then delete `AUDIT_FINDINGS.md`, `REVIEW_BRIEF.md`, `UI_AUDIT.md`,
@@ -155,3 +155,24 @@ work can resume after an interruption. Agreed 2026-10-14.
     used to be, then aliased back to locals from `PS._internal`.
   - `cl_ui.lua` reviewed and left whole: independent `UI.*` widgets sharing small helpers;
     splitting adds exports for no gain.
+- 2026-10-15: stage 7 built and tested in game.
+  - The prototype was not unused, as planned. `Framework.UI.State` is used by the give-points
+    and inspector panels, and `Framework.UI.VBox`/`HBox` by the theme editor and
+    `UI.ControlColumn`. Those (old lines 17-185) were kept as `client/cl_ui_core.lua` and moved
+    from the global `Framework.UI` to `PS.UI` (a global named `Framework` risked colliding with
+    another addon); the 14 call sites were renamed, nothing else in them changed. Deleted: the
+    window router (no callers), `vgui/DPointShopAuthModule.lua` (included, never opened) and
+    `vgui/DPointShopFrameworkTest.lua` (never loaded). The empty `lua/pointshop/vgui/` is gone.
+  - Debug log folder is `data/pointshop_debug/` (was `bear_debug`, shared with Bear Hunt).
+  - README rewritten from scratch. Deleted as out of date: `AUDIT_FINDINGS.md`,
+    `REVIEW_BRIEF.md`, `UI_AUDIT.md`, `FRAMEWORK.md`, the four `.mmd` diagrams,
+    `CONTRIBUTING.md` (the original PointShop's), `tools/check.py` and `data/` (two old
+    playermodel templates, replaced by the `_example.lua` files, and a build number).
+  - `ARCHITECTURE.md`: layout, client load order, and two missing rows in the `data/` table
+    (named looks, debug log).
+- 2026-10-15: fixed while testing stage 7 (not caused by it): closing the inspector errored in
+  `PS_AddClientsideModel` (`ClientsideModel(nil)`). `PS_RefreshEquippedItems` rebuilt models
+  for every equipped item, including trails and powerups, which have no model; it also put the
+  player's own accessories back over a worn loadout. It now rebuilds `PS_ShownAccessories`, the
+  set from the last `PS_Appearance_Sync` (recorded by the receiver in `cl_accessory_sync.lua`).
+  Guard: `PS_AddClientsideModel` returns false for an item with no model.

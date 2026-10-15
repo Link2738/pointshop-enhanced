@@ -44,6 +44,7 @@ include "pointshop/client/cl_theme_crimson.lua"
 
 -- Widget layer. After cl_theme.lua, which it paints through, and before the vgui files that
 -- build with it.
+include "pointshop/client/cl_ui_core.lua"   -- UI.State, UI.VBox, UI.HBox
 include "pointshop/client/cl_ui.lua"
 
 -- Loadout storage. Below cl_ui.lua because the panel that reads it is built with that, and
@@ -261,6 +262,3 @@ end
 net.Receive('PS_ToggleMenu', function(length)
 	PS:ToggleMenu()
 end)
-
-include "cl_framework.lua"
-include "vgui/DPointShopAuthModule.lua"

@@ -163,6 +163,10 @@ function Player:PS_AddClientsideModel(item_id)
 	if not PS.Items[item_id] then return false end
 	local ITEM = PS.Items[item_id]
 
+	-- Only items with a model can have one. A trail or powerup reaching here is a caller's
+	-- mistake, but it must cost nothing: ClientsideModel(nil) throws.
+	if not isstring(ITEM.Model) then return false end
+
 	-- Dedupe: remove any existing clientsidemodels for this player that use the same model path
 	if PS and PS.ClientsideModels and PS.ClientsideModels[self] then
 		for k, v in pairs(PS.ClientsideModels[self]) do
@@ -242,28 +246,24 @@ function Player:PS_RemoveClientsideModel(item_id)
 end
 
 function Player:PS_RefreshEquippedItems()
-	-- Refresh all currently equipped items by locally recreating clientside models
-	-- Does NOT send net messages to server (avoids net storm of holster+equip per item)
-	if not self.PS_Items then return end
-	
-	for item_id, itemData in pairs(self.PS_Items) do
-		if itemData.Equipped and PS.Items[item_id] then
-			-- Remove existing clientside model
-			if self.PS_RemoveClientsideModel then
-				self:PS_RemoveClientsideModel(item_id)
-			end
-		end
+	-- Recreates this player's clientside models locally. Sends nothing to the server.
+	--
+	-- Puts back the set the server last sent (PS_ShownAccessories, from PS_Appearance_Sync in
+	-- cl_accessory_sync.lua), not every equipped item, and not whatever is on screen now. That
+	-- set is already right: accessories only, and the loadout's while one is worn. This used to
+	-- walk PS_Items, which put the player's own accessories back over a worn loadout and called
+	-- PS_AddClientsideModel for items with no model (trails, powerups), which errored. What is on
+	-- screen is not it either: a preview of a worn accessory replaces that accessory's model.
+	for item_id in pairs(PS.ClientsideModels[self] or {}) do
+		self:PS_RemoveClientsideModel(item_id)
 	end
-	
+	local shown = self.PS_ShownAccessories or {}
+
 	-- Recreate after a short delay to let removals process
 	timer.Simple(0.1, function()
-		if not IsValid(self) or not self.PS_Items then return end
-		for item_id, itemData in pairs(self.PS_Items) do
-			if itemData.Equipped and PS.Items[item_id] then
-				if self.PS_AddClientsideModel then
-					self:PS_AddClientsideModel(item_id)
-				end
-			end
+		if not IsValid(self) then return end
+		for _, item_id in ipairs(shown) do
+			self:PS_AddClientsideModel(item_id)
 		end
 	end)
 end

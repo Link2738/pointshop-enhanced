@@ -23,11 +23,12 @@ include("pointshop/shared/sh_net_strings.lua")  -- integer ID registries, enum t
 -- wraps the global print for the duration of a debug session and tees anything starting
 -- with "[PS" to disk. Existing call sites keep working untouched and land in the dump.
 --
--- Writes go to data/bear_debug/ alongside the gamemode's, so a session is one folder.
+-- Writes go to data/pointshop_debug/ (the shop's own folder; it used to share bear_debug with
+-- Bear Hunt, which made no sense on any other gamemode).
 -- Buffered and flushed on a timer; file.Append per line would hammer the disk.
 -- ============================================================================
 
-PS.LogDir      = "bear_debug"
+PS.LogDir      = "pointshop_debug"
 PS.LogMaxBytes = 8 * 1024 * 1024
 
 local psLogBuffer, psLogLines = {}, 0

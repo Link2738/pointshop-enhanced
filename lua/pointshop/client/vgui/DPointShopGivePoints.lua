@@ -16,7 +16,7 @@ function PANEL:Init()
 	self:SetDrawOnTop(true)
 
 	-- 1. Initialize Reactive State
-	self.State = Framework.UI.State({
+	self.State = PS.UI.State({
 		uid = nil,
 		points = 0
 	})
@@ -57,7 +57,7 @@ function PANEL:Init()
 	r:Space(1)
 
 	-- Button Row
-	local btnRow = Framework.UI.HBox(self)
+	local btnRow = PS.UI.HBox(self)
 	r:Custom(btnRow, M.ButtonH)
 	
 	local cancel = PS.UI.Button(nil, "Cancel", "Neutral", function() self:Close() end)

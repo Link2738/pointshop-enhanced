@@ -1,18 +1,21 @@
 --[[
-	PointShop Enhanced / Unified Framework - UI Core
-	
-	This file implements the true modern UI framework pillars discussed:
-	1. Reactive State Binding (Framework.State)
-	2. Flexbox Layout Engine (Framework.VBox, Framework.HBox)
-	3. Window Router (Framework.Router)
-]]--
+	pointshop/client/cl_ui_core.lua
+	Two pieces of the UI framework prototype (cl_framework.lua) that the current shop UI grew
+	out of and still uses:
 
-if not CLIENT then return end
+	- UI.State: an observable table; panels Subscribe() to keys and are called on change.
+	  Used by the give-points and inspector panels.
+	- UI.VBox / UI.HBox: a two-pass flex layout (measure, then arrange) for a column or a row
+	  of children. Used by the theme editor and UI.ControlColumn.
 
-Framework = Framework or {}
-Framework.UI = Framework.UI or {}
+	The prototype's window router had no callers and was removed in refactor stage 7, with the
+	two prototype panels. These moved from the global Framework.UI to PS.UI.
+]]
 
-local UI = Framework.UI
+PS = PS or {}
+PS.UI = PS.UI or {}
+
+local UI = PS.UI
 
 -- ============================================================================
 -- 1. REACTIVE STATE ENGINE
@@ -182,57 +185,4 @@ end
 function UI.HBox(parent)
 	local p = vgui.Create("DPanel", parent)
 	return SetupFlexNode(p, true)
-end
-
--- ============================================================================
--- 3. ROUTER / WINDOW MANAGER
--- ============================================================================
--- Handles pushing and popping views, managing the Screen Clicker, and background blur.
-
-UI.Router = UI.Router or {}
-UI.Router.Stack = {}
-
-function UI.Router:Push(panelClass, args)
-	-- Hide the current top panel
-	if #self.Stack > 0 then
-		local top = self.Stack[#self.Stack]
-		if IsValid(top) then top:SetVisible(false) end
-	end
-	
-	local panel = vgui.Create(panelClass)
-	if panel.OnRouteParams then panel:OnRouteParams(args) end
-	
-	table.insert(self.Stack, panel)
-	
-	gui.EnableScreenClicker(true)
-	
-	-- Overwrite panel's close method so it routes properly instead of just dying
-	panel._OldClose = panel.Close
-	panel.Close = function(s)
-		UI.Router:Pop()
-	end
-	
-	return panel
-end
-
-function UI.Router:Pop()
-	if #self.Stack == 0 then return end
-	
-	local top = table.remove(self.Stack)
-	if IsValid(top) then
-		if top._OldClose then top:_OldClose() else top:Remove() end
-	end
-	
-	if #self.Stack > 0 then
-		local prev = self.Stack[#self.Stack]
-		if IsValid(prev) then prev:SetVisible(true) end
-	else
-		gui.EnableScreenClicker(false)
-	end
-end
-
-function UI.Router:Clear()
-	while #self.Stack > 0 do
-		self:Pop()
-	end
 end

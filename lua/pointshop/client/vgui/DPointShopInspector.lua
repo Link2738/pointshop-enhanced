@@ -24,7 +24,7 @@ function PANEL:Init()
 	for i = 0, LocalPlayer():GetNumBodyGroups() - 1 do self.OldBodygroups[i] = LocalPlayer():GetBodygroup(i) end
 	if PS and PS.ShopMenu and IsValid(PS.ShopMenu) and PS.ShopMenu:IsVisible() then PS.ShopMenu:Hide() end
 
-	self.State = Framework.UI.State({
+	self.State = PS.UI.State({
 		item = nil,
 		camera = { rot = 180, height = 0, radius = 80 },
 		mods = { scale = 1, offsetX = 0, offsetY = 0, offsetZ = 0, pitch = 0, yaw = 0, roll = 0, color = Color(255, 255, 255) },

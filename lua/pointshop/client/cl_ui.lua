@@ -1052,7 +1052,7 @@ function UI.ControlColumn(parent)
 	local scroll = UI.Scroll(parent)
 	scroll:Dock(FILL)
 	
-	local vbox = Framework.UI.VBox(scroll)
+	local vbox = UI.VBox(scroll)
 	scroll:AddItem(vbox)
 	vbox:Dock(TOP)
 	return scroll, vbox

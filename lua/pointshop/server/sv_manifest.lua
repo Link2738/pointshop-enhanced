@@ -11,6 +11,7 @@ AddCSLuaFile "pointshop/client/cl_theme_state.lua"
 AddCSLuaFile "pointshop/client/cl_theme_server.lua"
 AddCSLuaFile "pointshop/client/cl_theme_classic.lua"
 AddCSLuaFile "pointshop/client/cl_theme_crimson.lua"
+AddCSLuaFile "pointshop/client/cl_ui_core.lua"
 AddCSLuaFile "pointshop/client/cl_ui.lua"
 AddCSLuaFile "pointshop/client/cl_loadout.lua"
 AddCSLuaFile "pointshop/client/cl_movement.lua"
@@ -48,8 +49,6 @@ AddCSLuaFile "pointshop/client/vgui/DPointShopAdmin.lua"
 AddCSLuaFile "pointshop/client/vgui/DPointShopTheme.lua"
 AddCSLuaFile "pointshop/client/vgui/DPointShopTheme_Contract.lua"
 AddCSLuaFile "pointshop/client/vgui/DPointShopTheme_Preview.lua"
-AddCSLuaFile "pointshop/cl_framework.lua"
-AddCSLuaFile "pointshop/vgui/DPointShopAuthModule.lua"
 
 local gmFiles = file.Find("pointshop/gamemodes/*.lua", "LUA")
 for _, name in ipairs(gmFiles) do
