@@ -187,7 +187,7 @@ All server storage is in GMod's `garrysmod/sv.db` (SQLite) and `garrysmod/data/`
 
 ### 4.1 Data provider: points and inventory
 
-Selected by `PS.Config.DataProvider` (default `"pdata"`). A provider is a file in
+Selected by `PS.Config.DataProvider`; only `"pdata"` is allowed (section 15). A provider is a file in
 `pointshop/providers/` that fills a global `PROVIDER` table with:
 
 | Function | Contract |
@@ -929,6 +929,14 @@ sync and every seam override.
 - **Item IDs before the index.** A message carrying an item ID that arrives before
   `PS_ItemIndex` decodes with the client's own index. That is the same as the server's unless
   the client is missing an item file.
+- **Only the `pdata` provider is supported.** `mysql.lua`, `tmysql.lua`, `json.lua` and
+  `flatfile.lua` are PointShop 1 leftovers, untested here and unsafe: they key players by
+  `UniqueID()` (a 32-bit hash; players can collide and share data), `tmysql.lua` puts unescaped
+  values into queries, nothing is prepared, and the MySQL table is MyISAM with whole-inventory
+  JSON rewrites and no transactions. They are blocked: each file errors on its first line, and
+  `PS:LoadDataProvider` refuses any provider but `pdata` with a console banner and an error, so
+  the shop does not start. Database support is to be written
+  fresh, with a full security review.
 - **Duplicate item IDs.** An ID is the file name, so two item files with the same name in
   different folders or addons share one ID: the one loaded later replaces the other, and both
   share saved data. Nothing logs this; item file names must be kept unique by hand.

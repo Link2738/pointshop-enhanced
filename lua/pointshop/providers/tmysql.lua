@@ -1,3 +1,6 @@
+-- BLOCKED: PointShop 1 leftover, unsafe (see ARCHITECTURE.md, Known issues). Kept for reference only.
+error("[PointShop] providers/tmysql.lua is blocked: unsafe PointShop 1 provider. Use pdata.")
+
 --[[
 Pointshop tmysql4 Adapter by xbeastguyx
 - Meant to follow a similar pattern to the original

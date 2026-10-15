@@ -14,7 +14,7 @@ PS.Config.Debug = false -- Enable debug prints (console + dump to data/pointshop
 
 PS.Config.CommunityName = "My Community"
 
-PS.Config.DataProvider = 'pdata'
+PS.Config.DataProvider = 'pdata' -- The only supported provider. Anything else stops the shop starting (sv_init.lua).
 
 PS.Config.ShopKey = 'F3' -- Any Uppercase key or blank to disable
 PS.Config.ShopCommand = 'ps_shop' -- Console command to open the shop, set to blank to disable

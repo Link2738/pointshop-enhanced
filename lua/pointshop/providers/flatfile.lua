@@ -1,3 +1,6 @@
+-- BLOCKED: PointShop 1 leftover, unsafe (see ARCHITECTURE.md, Known issues). Kept for reference only.
+error("[PointShop] providers/flatfile.lua is blocked: unsafe PointShop 1 provider. Use pdata.")
+
 function PROVIDER:GetData(ply, callback)
 	if not file.IsDir('pointshop', 'DATA') then
 		file.CreateDir('pointshop')

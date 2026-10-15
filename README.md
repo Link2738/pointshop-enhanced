@@ -37,7 +37,7 @@ IDs, deltas and message IDs rather than tables and text.
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `DataProvider` | `"pdata"` | Where points and inventories are stored: a file in `lua/pointshop/providers/`. |
+| `DataProvider` | `"pdata"` | Where points and inventories are stored. Only `pdata` is supported; anything else stops the shop starting (the other providers are unsafe PS1 leftovers). |
 | `ShopKey` / `ShopCommand` / `ShopChatCommand` | `F3` / `ps_shop` / `!shop` | Ways to open the shop. Blank disables one. |
 | `PointsOverTime`, `PointsOverTimeDelay`, `PointsOverTimeAmount` | `true`, `1`, `10` | Points every N minutes. |
 | `PointsName` | `"Points"` | What points are called. |

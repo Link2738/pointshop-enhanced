@@ -354,7 +354,26 @@ end)
 
 -- data providers
 
+-- The only providers allowed to run. mysql, tmysql, json and flatfile are PointShop 1
+-- leftovers with real data-safety flaws (ARCHITECTURE.md, Known issues); running one could
+-- merge players' data or corrupt it. Refusing to start is deliberate: a shop with no data is
+-- fixed by a config change, a corrupted economy is not.
+local SUPPORTED_PROVIDERS = { pdata = true }
+
 function PS:LoadDataProvider()
+	if not SUPPORTED_PROVIDERS[self.Config.DataProvider] then
+		local red = Color(255, 40, 40)
+		local line = string.rep("!", 78) .. "\n"
+		MsgC(red, line, line)
+		MsgC(red, "!!  POINTSHOP REFUSED TO START\n")
+		MsgC(red, "!!  PS.Config.DataProvider = '" .. tostring(self.Config.DataProvider) .. "' is not supported.\n")
+		MsgC(red, "!!  Only 'pdata' is safe. The other provider files are PointShop 1 leftovers that can\n")
+		MsgC(red, "!!  merge or corrupt player data. Set DataProvider = 'pdata' in shared/sh_config.lua.\n")
+		MsgC(red, "!!  No points or items will load or save until then.\n")
+		MsgC(red, line, line)
+		error("[PointShop] Unsupported data provider '" .. tostring(self.Config.DataProvider) .. "'. Refusing to start.")
+	end
+
 	local path = "pointshop/providers/" .. self.Config.DataProvider .. ".lua"
 	if not file.Exists(path, "LUA") then
 		error("Pointshop data provider not found. " .. path)
