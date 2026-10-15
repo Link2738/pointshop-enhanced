@@ -70,9 +70,16 @@ lua/
       cl_customization.lua           request an item's settings, send them on Apply
       cl_loadout.lua                 loadouts
       cl_movement.lua                movement values from the server
-      cl_theme.lua, cl_theme_*.lua   UI palette and presets
+      cl_theme.lua                   colours, sizes, derived variants, widget styles
+      cl_theme_paint.lua             painters (shared by the panels and the theme editor's mock)
+      cl_theme_state.lua             persistence, presets, scaling, fonts, looks, save and load
+      cl_theme_server.lua            the server's theme, cached on disk and hash-checked
+      cl_theme_classic.lua, cl_theme_crimson.lua   presets
       cl_ui.lua                      widget layer
-      vgui/*.lua                     panels
+      vgui/*.lua                     panels. Two are split into parts that the main file
+                                     includes itself: DPointShopItemCustomization (_Accessory,
+                                     _Playermodel, _Preview, _Net) and DPointShopTheme
+                                     (_Contract, _Preview)
     providers/*.lua                  data providers (pdata is the one in use)
     gamemodes/_standard.lua, sandbox.lua   standard module, fallback module
     items/<category>/                item and category files

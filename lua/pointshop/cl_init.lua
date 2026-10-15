@@ -31,7 +31,10 @@ include "pointshop/client/cl_player_extension.lua"
 -- the draw helpers for the same reason. The panels in lua/vgui/ are autoloaded by the
 -- engine rather than included here, so they cannot rely on this having run at their load
 -- time — they read PS.Theme inside their paint functions, which always run later.
-include "pointshop/client/cl_theme.lua"
+include "pointshop/client/cl_theme.lua"          -- colours, sizes, derived variants, widget styles
+include "pointshop/client/cl_theme_paint.lua"    -- painters
+include "pointshop/client/cl_theme_state.lua"    -- presets, scaling, fonts, looks, save and load
+include "pointshop/client/cl_theme_server.lua"   -- the server's theme, cached and hash-checked
 
 -- Presets. Below cl_theme.lua because T.RegisterPreset does not exist until it has run, and
 -- because T.Load runs at the bottom of that file — a preset registering after the saved

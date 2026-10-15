@@ -57,7 +57,7 @@ work can resume after an interruption. Agreed 2026-10-14.
   The framework prototype files are left alone (stage 7 deletes them). Moved files are included
   and sent by absolute path. Contents are not changed beyond paths.
 
-- [ ] **6. UI.** Split files land in `client/` and `client/vgui/`.
+- [x] **6. UI.** Split files land in `client/` and `client/vgui/`.
   - `cl_theme.lua` (2,357): colour and size definitions, painters, presets and saved looks,
     fonts and scaling.
   - `vgui/DPointShopItemCustomization.lua` (2,034): panel core, accessory controls, playermodel
@@ -136,3 +136,22 @@ work can resume after an interruption. Agreed 2026-10-14.
   gamemode or Workshop file refers to a moved path.
 - 2026-10-15: also in the stage 4 commit: the duplicate item ID log was removed from `PS:LoadItems`
   (clients reported duplicates that did not exist; AUDIT M3).
+- 2026-10-15: stage 6 built and tested in game, by exact line ranges; only blank lines and one stale ordering
+  comment dropped, plus the dead sanitizer below.
+  - `cl_theme.lua` (2,357) became `cl_theme.lua` (definitions, 1-779), `cl_theme_paint.lua`
+    (781-1129), `cl_theme_state.lua` (1131-2296) and `cl_theme_server.lua` (2298-2357), included
+    in that order by `cl_init.lua`. Shared: `DERIVED` and `RestoreShippedOffsets`, published as
+    `PS._internal.ThemeDerived` / `ThemeRestoreShippedOffsets`. The state block stays one file:
+    its sections reassign shared locals (`activePreset` and others), which a table export
+    cannot carry.
+  - `DPointShopItemCustomization.lua` (2,095) became the main file (1,018) plus `_Accessory`,
+    `_Playermodel`, `_Preview` (method files, included just before `vgui.Register`) and `_Net`
+    (the saved-data receiver, included just after). `PANEL`, `SetPreviewOverride` and
+    `ClearPreviewOverride` are published on `PS._internal`. The private
+    `SanitizeCustomizationData` was deleted, not replaced: nothing called it (the server
+    sanitizes in `sv_customization.lua`).
+  - `DPointShopTheme.lua` (1,194) became the main file (967) plus `_Contract` (`Warn`,
+    `ValidRow`, `Validate`) and `_Preview` (the two mock builders), included at the point they
+    used to be, then aliased back to locals from `PS._internal`.
+  - `cl_ui.lua` reviewed and left whole: independent `UI.*` widgets sharing small helpers;
+    splitting adds exports for no gain.
