@@ -180,7 +180,9 @@ local function Filter(ply, requested, worn)
 		local id = entry.id
 		local ITEM = PS.Items[id]
 
-		local ok, reason = ply:PS_CanEquipItem(id, worn)
+		-- Team ignored: a loadout keeps both sides' models, and the one worn is picked at show
+		-- time for the player's current team (see PS_CanEquipItem).
+		local ok, reason = ply:PS_CanEquipItem(id, worn, true)
 
 		-- Refused before anything else is asked. A loadout is an appearance, and a weapon,
 		-- powerup or trail in one is not a thing this server declined to give you -- it is a

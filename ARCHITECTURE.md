@@ -565,8 +565,10 @@ appearance item. Appearance items are left alone; the respawn re-applies them.
 
 `Player:PS_EquipItem(id)`:
 
-1. `PS_CanEquipItem`: data loaded, item exists, owned, `PS_CanPerformAction`, `CanPlayerEquip`,
-   team gating. A refusal with a reason is shown as raw text.
+1. `PS_CanEquipItem(id, worn, ignoreTeam)`: data loaded, item exists, owned,
+   `PS_CanPerformAction` (or, with `worn`, the shop's own rule), `CanPlayerEquip`, team gating
+   (skipped with `ignoreTeam`, which only loadouts pass). A refusal with a reason is shown as
+   raw text.
 2. Already equipped: stop.
 3. Category `AllowedEquipped` reached: `notify.equip_limit`.
 4. Holster other equipped items with the same `Slot`; other trails; other playermodels (with
@@ -633,8 +635,11 @@ apply or clear per 1.05 s, because the server silently drops a second one within
 up waiting for an answer after 5 s.
 
 - **Apply:** the client sends the active slot's `items`. The server filters each entry
-  (`PS_CanEquipItem`, appearance items only, category and slot limits counted within the
-  loadout, settings sanitized). If nothing survives, it does not apply and answers
+  (`PS_CanEquipItem` with `ignoreTeam`, appearance items only, category and slot limits counted
+  within the loadout, settings sanitized). **The team is not checked here:** a loadout keeps
+  both teams' playermodels, and which one is worn is picked at show time (`PickModel`, then the
+  `Wear` seam), the same as for owned items. Checking the team here once dropped the other
+  side's model for good, so a bear who became a victim got the default model. If nothing survives, it does not apply and answers
   `blocked = true`. Otherwise `PS:SetAppearanceOverlay(ply, accepted)` → `ApplyAppearance`.
   The answer lists refused items. On the client, the answer moves `L.Pending` to `L.Active`; a
   blocked answer leaves whatever was worn before.
@@ -643,7 +648,7 @@ up waiting for an answer after 5 s.
   the clear was sent.
 - **Revalidate** (`PS:RevalidateOverlay`, on sell, admin take, and every `PlayerReady`): for a
   living, non-spectating player, re-filter the overlay with `worn = true` (the shop's own rule,
-  not `CanAct`). If nothing survives, clear it. Sends `PS_Loadout_Result` when anything changed.
+  not `CanAct`) and, as on apply, without the team rule. If nothing survives, clear it. Sends `PS_Loadout_Result` when anything changed.
 - **Prompt:** after spawn (1 s) and after a team change, when no overlay is on, and only once
   the player has a playing team, is alive and has loaded (retried each second up to 10 times),
   the server sends `PS_Loadout_Prompt`. The client answers with its active loadout.

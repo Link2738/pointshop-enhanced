@@ -60,7 +60,13 @@ end
 -- change or a respawn). That is not the player doing anything, so it uses the shop's own
 -- silent rule rather than the gamemode's CanAct seam: a gamemode refusing shop use during its
 -- intro must not strip the outfit of everyone who spawns into it.
-function Player:PS_CanEquipItem(item_id, worn)
+--
+-- `ignoreTeam` skips the team rule, for loadouts. A loadout keeps everything in it; which of
+-- its playermodels is worn is decided at show time (PickModel in sv_appearance.lua, then the
+-- gamemode's Wear seam), the same way it is for owned items. Checking the team here dropped the
+-- other team's model from a worn loadout for good: a bear who became a victim got the default
+-- model instead of the loadout's victim model.
+function Player:PS_CanEquipItem(item_id, worn, ignoreTeam)
 	-- Buy and sell already gate on this; equip/holster/modify didn't, and they all reach
 	-- the provider's save path. Acting before the load callback returns means writing
 	-- against an inventory that isn't populated yet.
@@ -89,7 +95,7 @@ function Player:PS_CanEquipItem(item_id, worn)
 		return false, message or 'You\'re not allowed to equip this item!'
 	end
 
-	if not PS:CanEquipForTeam(self, ITEM) then
+	if not ignoreTeam and not PS:CanEquipForTeam(self, ITEM) then
 		return false, 'You\'re not on the right team to equip this item!'
 	end
 

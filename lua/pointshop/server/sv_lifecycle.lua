@@ -78,8 +78,9 @@ end
 function PS:PlayerReady(ply)
 	if not IsValid(ply) or not ply.PS_Items then return end
 
-	-- A loadout worn as a victim must not stay on as a bear just by outlasting the check that
-	-- let it on: after a team change, items legal for the old team may not be for the new one.
+	-- Re-checks a worn loadout for what may have changed under it (an item sold, a slot or
+	-- category limit). Not the team: which of its models is worn is picked at show time for the
+	-- new team, and nothing is removed from the loadout for being the other side's.
 	if PS.RevalidateOverlay then PS:RevalidateOverlay(ply) end
 
 	-- The appearance FIRST, then the items. Putting a shop model on calls SetModel, which
