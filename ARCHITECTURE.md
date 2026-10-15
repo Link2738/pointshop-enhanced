@@ -55,6 +55,8 @@ lua/
     sv_customization.lua             customization sanitizer, ownership check, request and apply handlers
     cl_customization.lua             client: request an item's settings, send them on Apply
     cl_accessory_sync.lua            client: other players' accessory settings
+    cl_sync.lua                      client: points, items, deltas, clientside model and notification receivers; join queues
+    cl_accessory_draw.lua            client: PostPlayerDraw, bone lookup cache, disconnect cleanup, ps_leakcheck
     ps_backend_storage.lua           ps_customization table and its cache
     ps_item_defaults.lua             owner-set default item settings
     ps_removal_queue.lua             owner marks items for deletion
@@ -107,9 +109,12 @@ functions and register handlers and hooks.
 The same shape: `autorun/pointshop.lua` includes `pointshop/cl_init.lua`, which includes
 `sh_init`, `sh_gamemodes`, `sh_api`, `sh_theme_sync`, `cl_player_extension`, the theme files,
 `cl_ui`, `cl_loadout`, `cl_movement`, `ps_item_defaults`, `ps_removal_queue`,
-`cl_customization`, `cl_accessory_sync` and the panels (including the customization and owner
-defaults panels), then `PS:Initialize()` runs the module loader, item loading and item index
-build.
+`cl_customization`, `cl_accessory_sync`, the panels (including the customization and owner
+defaults panels), then `cl_sync` and `cl_accessory_draw` (in that order: the draw file reads
+`cl_sync`'s model queue, `PS._internal.PendingModels`, at load). `cl_init.lua` itself keeps the
+shared draw helpers (`PS_DrawScrim`, `PS_DrawScrimFade`), the menu (`PS:ToggleMenu`, hover
+model) and the `PS_ToggleMenu` receiver. Then `PS:Initialize()` runs the module loader, item
+loading and item index build.
 
 The client builds its own item index at start-up and replaces it with the server's when
 `PS_ItemIndex` arrives (section 6.1).
@@ -307,8 +312,8 @@ is missing an item file.
 Messages about a player send `net.WriteEntity(ply)`. Messages sent around join also send
 `net.WriteUInt(ply:EntIndex(), 13)`, because the entity can read as NULL on a client that has
 not received it yet. The client then queues the data by EntIndex and applies it once the entity
-exists (`pendingPlayerData`, `invalidplayeritems`, drained in the client `Think` hook, expiring
-after 30 s).
+exists (`pendingPlayerData`, `invalidplayeritems` in `cl_sync.lua`, drained in its `Think` hook
+`PS_Think`, expiring after 30 s).
 
 ### 6.3 Modifiers (`PS_WriteModifiers` / `PS_ReadModifiers`)
 
@@ -670,7 +675,7 @@ by `Player:PS_AddClientsideModel` (which first removes any existing model for th
 model path). Settings come from `PS_AccessoryCustomizations[ply][item_id]`, filled by
 `PS_Appearance_Sync` (on every appearance change, and to a joiner for each other player).
 
-Each `PostPlayerDraw` for a living player, for each accessory:
+Each `PostPlayerDraw` (`cl_accessory_draw.lua`) for a living player, for each accessory:
 
 1. Find the attachment (`ITEM.Attachment`) or bone (owner override's `bone`, else
    `ITEM.Bone`). Indices are cached per player and item, and re-resolved when the model or name
@@ -896,3 +901,6 @@ sync and every seam override.
 - **Item IDs before the index.** A message carrying an item ID that arrives before
   `PS_ItemIndex` decodes with the client's own index. That is the same as the server's unless
   the client is missing an item file.
+- **Duplicate item IDs.** An ID is the file name, so two item files with the same name in
+  different folders or addons share one ID: the one loaded later replaces the other, and both
+  share saved data. Nothing logs this; item file names must be kept unique by hand.

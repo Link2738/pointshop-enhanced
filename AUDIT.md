@@ -122,11 +122,12 @@ Fixed 2026-10-14: `PS_EquipItem` returns early when the item is already equipped
 `PS_EquipItem` does not check whether the item is already equipped. It counts it again against
 the category limit and runs `OnEquip` again, so a weapon item hands out a second copy.
 
-### M3. Duplicate item IDs replace each other silently (LOGGED, design open)
+### M3. Duplicate item IDs replace each other silently (WON'T FIX, log removed)
 
-2026-10-14: duplicates are now logged at load with both file paths. Behaviour is unchanged (the
-later file still wins, and both share saved data) until a better ID scheme is decided, since
-namespacing IDs changes every stored key.
+2026-10-14: duplicates were logged at load with both file paths. 2026-10-15: the log was
+removed. Clients reported duplicates that did not exist (a client's file list can hold stale
+Workshop files), and the owner keeps item names unique in the Workshop packs. Behaviour is
+unchanged: the later file wins, and both share saved data.
 
 An item's ID is its filename. Two files with the same name in different category folders, or
 different addons, get the same ID; the last one loaded wins and both share saved data. Log an
@@ -223,7 +224,7 @@ drift between them causing bugs before. Pick one source of truth.
 - **H4: unthrottled inventory requests.** Rate limited, and ignored before data loads.
 - **M1: item hooks without error protection.** All guarded by `PS:RunItemHook`.
 - **M2: re-equip.** Refused.
-- **M3: duplicate IDs.** Logged; the fix itself is a design decision still open.
+- **M3: duplicate IDs.** Not fixed and no longer logged; item names are kept unique by hand.
 - **M7: two admin checks.** Unified on the admin tab's check.
 - **M8:** closed as intentional.
 - **M6: unthrottled theme request.** Rate limited.

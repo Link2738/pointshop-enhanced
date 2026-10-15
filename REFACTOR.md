@@ -45,7 +45,7 @@ work can resume after an interruption. Agreed 2026-10-14.
   - P2: the join sync of other players' accessory settings becomes one packed message per
     player (`PS_WriteModifiers`) instead of one `net.WriteTable` per accessory.
 
-- [ ] **4. Client core.** Split `cl_init.lua` (797 lines): `cl_sync.lua` (receivers, the queue
+- [x] **4. Client core.** Split `cl_init.lua` (797 lines): `cl_sync.lua` (receivers, the queue
   for data that arrives before the player entity), `cl_accessory_draw.lua` (PostPlayerDraw, bone
   lookup cache, cleanup). The menu entry point stays.
 
@@ -108,3 +108,15 @@ work can resume after an interruption. Agreed 2026-10-14.
   owner's bone override; the client `PS_GetCustomization` falls back to the defaults; and an
   overlay entry with no settings is drawn with the player's own, else the defaults (it was drawn
   at the bone origin for everyone). Rows frozen before this fix are unchanged.
+- 2026-10-15: stage 4 built, by exact line ranges (every non-blank line of the old
+  `cl_init.lua` is in exactly one file). `cl_sync.lua`: the `pendingPlayerData` and
+  `invalidplayeritems` queues, every data receiver (`PS_Items`, `PS_DeltaSelfTest`,
+  `PS_ItemDelta`, `PS_Points`, `PS_AddClientsideModel`, `PS_RemoveClientsideModel`,
+  `PS_SendClientsideModels`, `PS_SendNotification`) and `PS_Think`. `cl_accessory_draw.lua`:
+  `lookupCache`, `CachedLookup`, `ReadColor4`, `PostPlayerDraw`, the `EntityRemoved` cleanup and
+  `ps_leakcheck`. `cl_init.lua` keeps the includes, draw helpers, menu and `PS_ToggleMenu`
+  receiver. Only shared local: `invalidplayeritems`, published as
+  `PS._internal.PendingModels` (the client now has a `PS._internal` too). Both files added to
+  `sv_manifest.lua`.
+- 2026-10-15: also in this commit: the duplicate item ID log was removed from `PS:LoadItems`
+  (clients reported duplicates that did not exist; AUDIT M3).

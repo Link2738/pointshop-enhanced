@@ -468,12 +468,6 @@ function PS:LoadItems()
 	local _, dirs = file.Find('pointshop/items/*', 'LUA')
 	local emptyfunc = function() end
 
-	-- Item ID -> the file that registered it, for this load only. An ID is the filename, so
-	-- two files with the same name in different folders or addons collide. Tracked per load
-	-- rather than read off PS.Items, which survives a Lua refresh and would report every item
-	-- as a duplicate of itself.
-	local loadedFrom = {}
-
 	for _, category in pairs(dirs) do
 		-- The gamemode profile can disable a whole folder. Skipped here rather than filtered
 		-- out of the UI later, so the items never enter PS.Items: an item that does not
@@ -645,17 +639,10 @@ function PS:LoadItems()
 					-- If a base ever needs an engine hook, the base registers it ONCE and visits
 					-- only the players with one of its items equipped.
 
-					-- Duplicate IDs are logged, not refused. The later file still replaces the
-					-- earlier one, as it always has, and both share one row of saved data per
-					-- player. A real fix (namespacing IDs) changes every stored key, so for now
-					-- this only makes the collision visible.
-					if loadedFrom[ITEM.ID] then
-						ErrorNoHalt(string.format(
-							"[POINTSHOP] Duplicate item ID '%s': %s replaces %s. They share saved data.\n",
-							ITEM.ID, ITEM.__luaFile, loadedFrom[ITEM.ID]))
-					end
-					loadedFrom[ITEM.ID] = ITEM.__luaFile
-
+					-- Two files with the same name (in different folders or addons) share one ID:
+					-- the later one replaces the earlier, and both share one row of saved data.
+					-- Not logged; a client's file list can hold stale Workshop files, so the
+					-- warning fired for duplicates that did not exist.
 					self.Items[ITEM.ID] = ITEM
 
 					ITEM = nil
