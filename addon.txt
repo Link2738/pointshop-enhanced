@@ -1,7 +1,7 @@
 "AddonInfo"
 {
 	"name"				"PointShop Enhanced Edition"
-	"version"			"2.0"
+	"version"			"3.0"
 	"up_date"			"0"
 	"author_name"		"_Undefined, Excl, Kamshak, jessecar96, Custom Enhanced Edition"
 	"author_email"		""

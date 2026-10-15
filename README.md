@@ -12,6 +12,24 @@ Built to run on weak hardware, client and server: items are data with behaviour 
 (no per-item hooks), nothing polls per tick that can be event-driven, and the network sends item
 IDs, deltas and message IDs rather than tables and text.
 
+## Version 3.0 (2026-10-15)
+
+- **Gamemode modules.** A gamemode ships `gamemode/pointshop.lua`: settings, seams (the shop
+  proposes, the gamemode overrides only when it disagrees), its own messages, and a ready
+  signal. A standard module covers every other gamemode.
+- **Read API and events** for gamemodes, instead of reaching into the shop's tables.
+- **One appearance path.** Equipping, loadouts and joining players all go through
+  `PS:ApplyAppearance`; joiners get one packed message per player.
+- **Delta networking.** Inventory changes send one item, not the whole inventory; points,
+  items and messages travel as IDs, with wording in 32 languages on the client.
+- **Owner defaults** for item settings that reach every player who has not customized the item.
+- **Loadouts** per server, with rename, a reminder while one is worn, and correct previews.
+- **Storage.** Item settings live in one SQLite table; the inventory saves from memory.
+- **Layout.** Code split by job into `shared/`, `server/` and `client/`; the old prototype and
+  stale docs removed; full documentation below.
+- **Safety.** Only the `pdata` provider runs; the PointShop 1 database providers are blocked
+  until rewritten.
+
 ## Documents
 
 | File | For | Contents |
