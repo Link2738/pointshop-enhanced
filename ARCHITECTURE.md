@@ -35,41 +35,55 @@ lua/
   autorun/
     pointshop.lua                    entry point, both realms; the shop's only autorun file
   pointshop/
-    sv_init.lua / cl_init.lua        realm entry points and include chains
-    sh_init.lua                      PS table, item loading, colour rule, team gating
-    sh_config.lua                    PS.Config
-    sh_net_strings.lua               message registry, item index, PS.Dbg, language loader
-    sh_item_delta.lua                modifier encoder/decoder, delta ops, self-test vectors
-    sh_gamemodes.lua                 gamemode module loader, seams, message registration
-    sh_api.lua                       read API
-    sh_player_extension.lua          PS_GetUsergroup
-    sv_lifecycle.lua                 join, load, settings migration, spawn, PlayerReady, death, team change, leave
-    sv_points.lua                    points; player-to-player transfer
-    sv_inventory.lua                 give, take, buy, sell; PS:RunItemHook
-    sv_equip.lua                     CanPerformAction, CanEquipItem, equip, holster, modify
-    sv_sync.lua                      points/items/delta sends, clientside model messages, data request
-    sv_notify.lua                    notifications
-    cl_player_extension.lua          client requests, clientside accessory models, colour on models
-    sv_appearance.lua                what a player looks like, and applying it
-    sv_loadout.lua / cl_loadout.lua  loadouts
-    sv_customization.lua             customization sanitizer, ownership check, request and apply handlers
-    cl_customization.lua             client: request an item's settings, send them on Apply
-    cl_accessory_sync.lua            client: other players' accessory settings
-    cl_sync.lua                      client: points, items, deltas, clientside model and notification receivers; join queues
-    cl_accessory_draw.lua            client: PostPlayerDraw, bone lookup cache, disconnect cleanup, ps_leakcheck
-    ps_backend_storage.lua           ps_customization table and its cache
-    ps_item_defaults.lua             owner-set default item settings
-    ps_removal_queue.lua             owner marks items for deletion
-    sv_theme.lua / cl_theme*.lua / sh_theme_sync.lua   UI palette and the server default
-    sv_movement.lua / cl_movement.lua   owner-set jump, step, air acceleration, gravity
-    sv_manifest.lua                  AddCSLuaFile list
-    sh_*_base.lua, playermodel_base.lua   item bases
+    sv_init.lua / cl_init.lua        realm entry points and include chains (fixed path: autorun)
+    sh_*_base.lua, playermodel_base.lua   item bases (fixed path: item files include them)
+    shared/
+      sh_init.lua                    PS table, item loading, colour rule, team gating
+      sh_config.lua                  PS.Config
+      sh_net_strings.lua             message registry, item index, PS.Dbg, language loader
+      sh_item_delta.lua              modifier encoder/decoder, delta ops, self-test vectors
+      sh_gamemodes.lua               gamemode module loader, seams, message registration
+      sh_api.lua                     read API
+      sh_player_extension.lua        PS_GetUsergroup
+      sh_theme_sync.lua              theme canonical form and hash
+      ps_item_defaults.lua           owner-set default item settings
+      ps_removal_queue.lua           owner marks items for deletion
+    server/
+      sv_lifecycle.lua               join, load, settings migration, spawn, PlayerReady, death, team change, leave
+      sv_points.lua                  points; player-to-player transfer
+      sv_inventory.lua               give, take, buy, sell; PS:RunItemHook
+      sv_equip.lua                   CanPerformAction, CanEquipItem, equip, holster, modify
+      sv_sync.lua                    points/items/delta sends, clientside model messages, data request
+      sv_notify.lua                  notifications
+      sv_appearance.lua              what a player looks like, and applying it
+      sv_customization.lua           customization sanitizer, ownership check, request and apply handlers
+      ps_backend_storage.lua         ps_customization table and its cache
+      sv_loadout.lua                 loadouts
+      sv_theme.lua                   the server default theme
+      sv_movement.lua                owner-set jump, step, air acceleration, gravity
+      sv_manifest.lua                AddCSLuaFile list
+    client/
+      cl_player_extension.lua        client requests, clientside accessory models, colour on models
+      cl_sync.lua                    points, items, deltas, clientside model and notification receivers; join queues
+      cl_accessory_draw.lua          PostPlayerDraw, bone lookup cache, disconnect cleanup, ps_leakcheck
+      cl_accessory_sync.lua          other players' accessory settings
+      cl_customization.lua           request an item's settings, send them on Apply
+      cl_loadout.lua                 loadouts
+      cl_movement.lua                movement values from the server
+      cl_theme.lua, cl_theme_*.lua   UI palette and presets
+      cl_ui.lua                      widget layer
+      vgui/*.lua                     panels
     providers/*.lua                  data providers (pdata is the one in use)
     gamemodes/_standard.lua, sandbox.lua   standard module, fallback module
     items/<category>/                item and category files
     lang/<code>/cl_*.lua             32 languages of notification wording
-    vgui/*.lua                       panels
 ```
+
+Files are grouped by the realm they run on; the `sv_`/`cl_`/`sh_` prefixes stay because error
+messages and editor tabs show only the file name. Every file under `shared/`, `server/` and
+`client/` is included and sent by its full path (`pointshop/server/sv_equip.lua`), never a
+relative one. The UI framework prototype (`cl_framework.lua`, `vgui/DPointShopAuthModule.lua`,
+`vgui/DPointShopFrameworkTest.lua`) is still in the old places until it is deleted.
 
 ## 2. Load order
 

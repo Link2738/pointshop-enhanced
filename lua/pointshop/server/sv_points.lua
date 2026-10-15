@@ -1,5 +1,5 @@
 --[[
-	pointshop/sv_points.lua
+	pointshop/server/sv_points.lua
 	Points: give, take, set and read, with bots kept out of storage. Split out of
 	sv_player_extension.lua.
 ]]

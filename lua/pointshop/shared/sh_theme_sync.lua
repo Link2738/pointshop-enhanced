@@ -1,5 +1,5 @@
 --[[
-	pointshop/sh_theme_sync.lua
+	pointshop/shared/sh_theme_sync.lua
 
 	Canonical serialisation and hashing for the theme, shared by both realms.
 

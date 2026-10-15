@@ -15,46 +15,46 @@
 -- session. If that trace is needed again, hook it behind a console command so it can be
 -- turned off, and place it after the include.
 
-include "sh_init.lua"
+include "pointshop/shared/sh_init.lua"
 
 -- After sh_init, which is what creates PS. This file hangs its accessors off it.
-include "sh_gamemodes.lua"
+include "pointshop/shared/sh_gamemodes.lua"
 
 -- The read API gamemodes use instead of the shop's internals (GAMEMODE_MODULES.md).
-include "sh_api.lua"
+include "pointshop/shared/sh_api.lua"
 
 -- Canonical form and hashing for the theme. Above cl_theme.lua, which syncs through it.
-include "sh_theme_sync.lua"
-include "cl_player_extension.lua"
+include "pointshop/shared/sh_theme_sync.lua"
+include "pointshop/client/cl_player_extension.lua"
 
 -- UI palette. Above the vgui includes so the panels below can reach PS.Theme, and above
 -- the draw helpers for the same reason. The panels in lua/vgui/ are autoloaded by the
 -- engine rather than included here, so they cannot rely on this having run at their load
 -- time — they read PS.Theme inside their paint functions, which always run later.
-include "cl_theme.lua"
+include "pointshop/client/cl_theme.lua"
 
 -- Presets. Below cl_theme.lua because T.RegisterPreset does not exist until it has run, and
 -- because T.Load runs at the bottom of that file — a preset registering after the saved
 -- choice was read is exactly the case pendingPreset exists to cover.
-include "cl_theme_classic.lua"
-include "cl_theme_crimson.lua"
+include "pointshop/client/cl_theme_classic.lua"
+include "pointshop/client/cl_theme_crimson.lua"
 
 -- Widget layer. After cl_theme.lua, which it paints through, and before the vgui files that
 -- build with it.
-include "cl_ui.lua"
+include "pointshop/client/cl_ui.lua"
 
 -- Loadout storage. Below cl_ui.lua because the panel that reads it is built with that, and
 -- above the vgui includes for the same reason.
-include "cl_loadout.lua"
-include "cl_movement.lua"
+include "pointshop/client/cl_loadout.lua"
+include "pointshop/client/cl_movement.lua"
 
 -- Item settings. These loaded from lua/autorun/ (and autorun/client/) until the refactor, after
 -- PS:Initialize and in whatever order autorun reached them. Nothing in them runs at load time
 -- beyond defining functions and receivers, so loading them here only fixes the order.
-include "ps_item_defaults.lua"     -- owner-set default settings per item (shared)
-include "ps_removal_queue.lua"     -- owner marks items for removal (shared)
-include "cl_customization.lua"     -- request and send an item's settings
-include "cl_accessory_sync.lua"    -- other players' accessory settings
+include "pointshop/shared/ps_item_defaults.lua"     -- owner-set default settings per item (shared)
+include "pointshop/shared/ps_removal_queue.lua"     -- owner marks items for removal (shared)
+include "pointshop/client/cl_customization.lua"     -- request and send an item's settings
+include "pointshop/client/cl_accessory_sync.lua"    -- other players' accessory settings
 
 -- ============================================================================
 -- SHARED DRAW HELPERS
@@ -138,17 +138,17 @@ function PS_DrawScrimFade(x, y, w, h, colour, topAlpha, bottomAlpha)
 	end
 end
 
-include "vgui/DPointShopMenu.lua"
-include "vgui/DPointShopItem.lua"
-include "vgui/DPointShopLoadouts.lua"
-include "vgui/DPointShopInspector.lua"
-include "vgui/DPointShopPreview.lua"
+include "pointshop/client/vgui/DPointShopMenu.lua"
+include "pointshop/client/vgui/DPointShopItem.lua"
+include "pointshop/client/vgui/DPointShopLoadouts.lua"
+include "pointshop/client/vgui/DPointShopInspector.lua"
+include "pointshop/client/vgui/DPointShopPreview.lua"
 
-include "vgui/DPointShopGivePoints.lua"
-include "vgui/DPointShopAdmin.lua"
-include "vgui/DPointShopTheme.lua"
-include "vgui/DPointShopItemCustomization.lua"
-include "vgui/DPointShopOwnerDefaults.lua"
+include "pointshop/client/vgui/DPointShopGivePoints.lua"
+include "pointshop/client/vgui/DPointShopAdmin.lua"
+include "pointshop/client/vgui/DPointShopTheme.lua"
+include "pointshop/client/vgui/DPointShopItemCustomization.lua"
+include "pointshop/client/vgui/DPointShopOwnerDefaults.lua"
 
 PS.ShopMenu = nil
 PS.ClientsideModels = {}
@@ -158,8 +158,8 @@ PS.HoverModelClientsideModel = nil
 
 -- Data from the server, and drawing accessories on players. Split out of this file in
 -- refactor stage 4; cl_sync.lua first, as cl_accessory_draw.lua reads its queue at load.
-include "cl_sync.lua"
-include "cl_accessory_draw.lua"
+include "pointshop/client/cl_sync.lua"
+include "pointshop/client/cl_accessory_draw.lua"
 
 -- menu stuff
 

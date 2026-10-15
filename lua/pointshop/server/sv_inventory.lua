@@ -1,5 +1,5 @@
 --[[
-	pointshop/sv_inventory.lua
+	pointshop/server/sv_inventory.lua
 	What a player owns: giving and taking items, buying and selling, and running an item's own
 	callbacks safely. Split out of sv_player_extension.lua.
 ]]

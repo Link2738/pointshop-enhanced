@@ -1,5 +1,5 @@
 --[[
-	pointshop/sv_notify.lua
+	pointshop/server/sv_notify.lua
 	Notifications to one player: by message key (worded on their client), or raw text. Split out
 	of sv_player_extension.lua.
 ]]

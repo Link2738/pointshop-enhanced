@@ -1,5 +1,5 @@
 --[[
-	pointshop/sv_sync.lua
+	pointshop/server/sv_sync.lua
 	What the server tells clients about a player's shop state: points, the inventory and its
 	deltas, clientside accessory models, the menu toggle, and the client's one-off data request.
 	Split out of sv_player_extension.lua.

@@ -1,5 +1,5 @@
 --[[
-	pointshop/sv_customization.lua
+	pointshop/server/sv_customization.lua
 	Item customization, server side: the sanitizer every client-sent setting goes through, the
 	ownership check, rate limits, and the request and apply handlers. Storage is
 	ps_backend_storage.lua (PS_GetCustomization / PS_SetCustomization).

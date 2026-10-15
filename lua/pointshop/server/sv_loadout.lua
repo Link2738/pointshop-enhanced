@@ -1,5 +1,5 @@
 --[[
-	pointshop/sv_loadout.lua
+	pointshop/server/sv_loadout.lua
 
 	Loadouts, server side: validate and relay. It does not show anything itself.
 

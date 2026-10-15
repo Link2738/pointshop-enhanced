@@ -1,5 +1,5 @@
 --[[
-	pointshop/sh_item_delta.lua
+	pointshop/shared/sh_item_delta.lua
 	Shared delta-sync protocol for PS_Items.
 	Instead of sending the full inventory table (net.WriteTable) on every
 	single-item change, we send a compact typed message describing ONLY

@@ -1,5 +1,5 @@
 --[[
-	pointshop/sh_init.lua
+	pointshop/shared/sh_init.lua
 	first file included on both states.
 ]]--
 
@@ -10,10 +10,10 @@ PS.Items = {}
 PS.Categories = {}
 PS.ClientsideModels = {}
 
-include("sh_config.lua")
-include("sh_player_extension.lua")
-include("sh_item_delta.lua")   -- PS_WriteModifiers / PS_ReadModifiers, used by the item delta protocol
-include("sh_net_strings.lua")  -- integer ID registries, enum tables, item index builder
+include("pointshop/shared/sh_config.lua")
+include("pointshop/shared/sh_player_extension.lua")
+include("pointshop/shared/sh_item_delta.lua")   -- PS_WriteModifiers / PS_ReadModifiers, used by the item delta protocol
+include("pointshop/shared/sh_net_strings.lua")  -- integer ID registries, enum tables, item index builder
 
 -- ============================================================================
 -- DEBUG LOG DUMP

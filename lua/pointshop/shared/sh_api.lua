@@ -1,5 +1,5 @@
 --[[
-	pointshop/sh_api.lua
+	pointshop/shared/sh_api.lua
 	The read API: what gamemodes ask the shop instead of reading its internals.
 
 	Documented in GAMEMODE_MODULES.md. A gamemode uses these and never touches PS_Items,

@@ -171,7 +171,7 @@ The folder name, not `Name`, is how gamemode modules refer to a category.
 
 ## Read API
 
-Defined in `lua/pointshop/sh_api.lua`. Every answer is a table lookup. Per-player answers come
+Defined in `lua/pointshop/shared/sh_api.lua`. Every answer is a table lookup. Per-player answers come
 from an index the shop builds when first asked and drops whenever that player's inventory
 changes, so an answer is never stale, even inside an event listener. They are cheap enough to
 call every tick.

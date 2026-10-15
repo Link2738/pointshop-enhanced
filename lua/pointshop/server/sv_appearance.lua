@@ -1,5 +1,5 @@
 --[[
-	pointshop/sv_appearance.lua
+	pointshop/server/sv_appearance.lua
 
 	What a player looks like, decided in one place.
 

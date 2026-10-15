@@ -1,5 +1,5 @@
 --[[
-	pointshop/cl_accessory_sync.lua
+	pointshop/client/cl_accessory_sync.lua
 	Other players' accessory settings, client side: PS_AccessoryCustomizations, filled from
 	PS_Appearance_Sync and pushed into live models.
 	Storage is server side, in ps_backend_storage.lua.

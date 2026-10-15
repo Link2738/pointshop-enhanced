@@ -1,5 +1,5 @@
 --[[
-	pointshop/cl_accessory_draw.lua
+	pointshop/client/cl_accessory_draw.lua
 	Drawing equipped accessories on players (PostPlayerDraw), the bone and attachment lookup
 	cache, cleanup when a player leaves, and the ps_leakcheck command.
 	Moved out of cl_init.lua (refactor stage 4).

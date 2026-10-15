@@ -1,5 +1,5 @@
 --[[
-	pointshop/sv_equip.lua
+	pointshop/server/sv_equip.lua
 	Equipping: whether a player may act on the shop, may wear an item, and equip, holster and
 	modify. Split out of sv_player_extension.lua.
 ]]

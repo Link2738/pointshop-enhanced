@@ -1,5 +1,5 @@
 --[[
-	pointshop/sv_theme.lua
+	pointshop/server/sv_theme.lua
 	Server-held default UI palette.
 
 	The palette itself is a per-player choice — see pointshop/cl_theme.lua. This file only

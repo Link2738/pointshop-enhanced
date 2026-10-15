@@ -3,57 +3,57 @@
 	first file included serverside.
 ]]--
 
-include "sh_init.lua"
+include "pointshop/shared/sh_init.lua"
 
 -- After sh_init, which is what creates PS. This file hangs its accessors off it.
-include "sh_gamemodes.lua"
+include "pointshop/shared/sh_gamemodes.lua"
 
 -- The read API gamemodes use instead of the shop's internals (GAMEMODE_MODULES.md).
-include "sh_api.lua"
+include "pointshop/shared/sh_api.lua"
 
 -- Canonical form and hashing for the theme, shared with the client so both sides agree on
 -- what a given theme hashes to.
-include "sh_theme_sync.lua"
+include "pointshop/shared/sh_theme_sync.lua"
 
 -- The player side of the shop, one file per job. These used to be sv_player_extension.lua.
 -- Order matters only for sv_equip before sv_lifecycle (PS._internal.ShopAllows); everything
 -- else they share is a Player method or a PS function, resolved when it is called.
-include "sv_notify.lua"      -- notifications
-include "sv_points.lua"      -- points
-include "sv_sync.lua"        -- what clients are told: points, inventory, deltas, accessory models
-include "sv_inventory.lua"   -- give, take, buy, sell, item callbacks
-include "sv_equip.lua"       -- may act, may wear, equip, holster, modify
-include "sv_lifecycle.lua"   -- join, load, spawn, PlayerReady, death, team change, leave
+include "pointshop/server/sv_notify.lua"      -- notifications
+include "pointshop/server/sv_points.lua"      -- points
+include "pointshop/server/sv_sync.lua"        -- what clients are told: points, inventory, deltas, accessory models
+include "pointshop/server/sv_inventory.lua"   -- give, take, buy, sell, item callbacks
+include "pointshop/server/sv_equip.lua"       -- may act, may wear, equip, holster, modify
+include "pointshop/server/sv_lifecycle.lua"   -- join, load, spawn, PlayerReady, death, team change, leave
 
 -- Item settings. These loaded from lua/autorun/ (and autorun/server/) until the refactor, after
 -- PS:Initialize and in whatever order autorun reached them. Nothing in them runs at load time
 -- beyond registering handlers and hooks, so loading them here, earlier and in a fixed order,
 -- changes nothing but the order.
-include "ps_backend_storage.lua"   -- ps_customization table and its cache
-include "ps_item_defaults.lua"     -- owner-set default settings per item (shared)
-include "ps_removal_queue.lua"     -- owner marks items for removal (shared)
-include "sv_customization.lua"     -- sanitizer, ownership, request and apply handlers
+include "pointshop/server/ps_backend_storage.lua"   -- ps_customization table and its cache
+include "pointshop/shared/ps_item_defaults.lua"     -- owner-set default settings per item (shared)
+include "pointshop/shared/ps_removal_queue.lua"     -- owner marks items for removal (shared)
+include "pointshop/server/sv_customization.lua"     -- sanitizer, ownership, request and apply handlers
 
 -- What a player looks like. Below the player files, which define the clientside-model helpers
 -- it drives, and above sv_loadout, which is now just one input to it.
-include "sv_appearance.lua"
+include "pointshop/server/sv_appearance.lua"
 
-include "sv_manifest.lua"
+include "pointshop/server/sv_manifest.lua"
 
 -- Owner-settable default UI palette.
 --
 -- Uses PS_IsItemDefaultOwner, from ps_item_defaults.lua, included above. The gate there still
 -- tests that it exists, so a failed include refuses requests rather than erroring.
-include "sv_theme.lua"
+include "pointshop/server/sv_theme.lua"
 
 -- Loadouts. Below sv_equip.lua, which is where PS_CanEquipItem lives, and below
 -- the PS.RateLimit assignment above that it guards itself with.
-include "sv_loadout.lua"
+include "pointshop/server/sv_loadout.lua"
 
 -- Owner-tunable jump / step / air / gravity. Lived in the Hide and Seek gamemode, which meant
 -- Bear Hunt had no way to touch any of it -- and movement that feels the same across both is
 -- worth more than either gamemode owning its own copy.
-include "sv_movement.lua"
+include "pointshop/server/sv_movement.lua"
 
 -- net hooks
 

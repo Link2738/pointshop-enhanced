@@ -1,5 +1,5 @@
 --[[
-	pointshop/cl_theme_classic.lua
+	pointshop/client/cl_theme_classic.lua
 
 	The PointShop 1 look, as a preset.
 

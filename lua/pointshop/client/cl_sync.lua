@@ -1,5 +1,5 @@
 --[[
-	pointshop/cl_sync.lua
+	pointshop/client/cl_sync.lua
 	Shop data from the server: points, items and deltas, other players' clientside models,
 	notifications, and the queues for data that arrives before its player entity.
 	Moved out of cl_init.lua (refactor stage 4).

@@ -1,5 +1,5 @@
 --[[
-	pointshop/sh_gamemodes.lua
+	pointshop/shared/sh_gamemodes.lua
 	Gamemode modules: the one place the shop learns what game it is in.
 
 	The full contract, and the guide to writing a module, is GAMEMODE_MODULES.md at the root

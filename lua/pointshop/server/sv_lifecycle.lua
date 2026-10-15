@@ -1,5 +1,5 @@
 --[[
-	pointshop/sv_lifecycle.lua
+	pointshop/server/sv_lifecycle.lua
 	A player's time on the server: join, loading their data, spawn, PlayerReady, death, team
 	change and leaving. Split out of sv_player_extension.lua.
 ]]

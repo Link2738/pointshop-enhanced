@@ -1,5 +1,5 @@
 --[[
-	pointshop/cl_customization.lua
+	pointshop/client/cl_customization.lua
 	Item customization, client side: asking the server for an item's saved settings, and
 	sending new ones on Apply. The panel itself is vgui/DPointShopItemCustomization.lua.
 

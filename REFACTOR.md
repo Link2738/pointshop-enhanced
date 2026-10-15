@@ -49,7 +49,15 @@ work can resume after an interruption. Agreed 2026-10-14.
   for data that arrives before the player entity), `cl_accessory_draw.lua` (PostPlayerDraw, bone
   lookup cache, cleanup). The menu entry point stays.
 
-- [ ] **5. UI.**
+- [x] **5. Folders.** Files move into realm folders under `lua/pointshop/`: `shared/`,
+  `server/`, `client/` (panels in `client/vgui/`). Prefixes (`sv_`, `cl_`, `sh_`) stay, as error
+  messages and editor tabs show only the file name. Staying where they are: `sv_init.lua` and
+  `cl_init.lua` (autorun includes them by path), the item bases and `playermodel_base.lua`
+  (every item file includes them by path), and `items/`, `lang/`, `gamemodes/`, `providers/`.
+  The framework prototype files are left alone (stage 7 deletes them). Moved files are included
+  and sent by absolute path. Contents are not changed beyond paths.
+
+- [ ] **6. UI.** Split files land in `client/` and `client/vgui/`.
   - `cl_theme.lua` (2,357): colour and size definitions, painters, presets and saved looks,
     fonts and scaling.
   - `vgui/DPointShopItemCustomization.lua` (2,034): panel core, accessory controls, playermodel
@@ -59,7 +67,7 @@ work can resume after an interruption. Agreed 2026-10-14.
     mocks, into their own files.
   - `cl_ui.lua` (1,115): reviewed last, split only if needed.
 
-- [ ] **6. Cleanup and docs.**
+- [ ] **7. Cleanup and docs.**
   - Remove the UI framework prototype: `cl_framework.lua`, `vgui/DPointShopAuthModule.lua`,
     `vgui/DPointShopFrameworkTest.lua`. It was the prototype for the current shop UI and nothing
     uses it.
@@ -118,5 +126,13 @@ work can resume after an interruption. Agreed 2026-10-14.
   receiver. Only shared local: `invalidplayeritems`, published as
   `PS._internal.PendingModels` (the client now has a `PS._internal` too). Both files added to
   `sv_manifest.lua`.
-- 2026-10-15: also in this commit: the duplicate item ID log was removed from `PS:LoadItems`
+- 2026-10-15: stage 4 tested in game and committed (`a49219a`). Folder stage added as stage 5
+  (UI becomes 6, cleanup 7), so the UI split lands in its final folders.
+- 2026-10-15: stage 5 built and tested in game. 44 files moved with `git mv` into `shared/` (10), `server/` (13),
+  `client/` (11) and `client/vgui/` (10). Changed: the include lines in `sv_init.lua`,
+  `cl_init.lua` and `sh_init.lua`, every `AddCSLuaFile` in `sv_manifest.lua` (now all absolute,
+  since the manifest itself moved), and the path comment on line 2 of the moved files. Every
+  computed path (`items/`, `lang/`, `gamemodes/`, `providers/`) was already absolute. No
+  gamemode or Workshop file refers to a moved path.
+- 2026-10-15: also in the stage 4 commit: the duplicate item ID log was removed from `PS:LoadItems`
   (clients reported duplicates that did not exist; AUDIT M3).

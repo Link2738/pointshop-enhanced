@@ -1,5 +1,5 @@
 --[[
-	pointshop/cl_theme_crimson.lua
+	pointshop/client/cl_theme_crimson.lua
 
 	The server's own look, as a preset.
 

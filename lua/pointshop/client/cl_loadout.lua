@@ -1,5 +1,5 @@
 --[[
-	pointshop/cl_loadout.lua
+	pointshop/client/cl_loadout.lua
 
 	Loadouts, client side: the definitions and which one is on.
 
