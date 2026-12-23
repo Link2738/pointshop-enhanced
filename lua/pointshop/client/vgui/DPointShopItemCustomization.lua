@@ -6,7 +6,7 @@ local PANEL = {}
 
 -- The skin and bodygroup pickers are the same control as the shop's category strip: a row
 -- of buttons, one of which is selected. All three now paint through PS.Theme.PaintSelectable
--- (pointshop/cl_theme.lua), which is also what the theme editor's mockup calls - so the
+-- (ledger/client/ui/cl_theme_paint.lua), which is also what the theme editor's mockup calls - so the
 -- preview cannot drift from the real thing.
 
 -- Global table to store pending saved data that arrives before panel is created

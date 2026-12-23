@@ -1,4 +1,4 @@
--- Fonts moved to pointshop/cl_theme.lua.
+-- Fonts live in Ledger (ledger/client/ui/cl_theme_state.lua); the PS_ names are aliases.
 --
 -- They were never panel-specific: every file draws with them, and several of those files
 -- are autoloaded by the engine rather than included after this one, so defining them here
@@ -215,7 +215,7 @@ function PANEL:Init()
 			surface.SetDrawColor(swatches[i])
 			surface.DrawRect(ox + ((i - 1) % 2) * (sw + pad), oy + math.floor((i - 1) / 2) * (sw + pad), sw, sw)
 		end
-	end, "Neutral", function() PS.UI.Toggle("DPointShopTheme") end)
+	end, "Neutral", function() PS.UI.Toggle("DLedgerTheme") end)
 
 	-- Loadouts. Slides out from behind this window, so it is opened from this window.
 	--

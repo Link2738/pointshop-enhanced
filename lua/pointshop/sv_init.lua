@@ -11,10 +11,6 @@ include "pointshop/shared/sh_gamemodes.lua"
 -- The read API gamemodes use instead of the shop's internals (GAMEMODE_MODULES.md).
 include "pointshop/shared/sh_api.lua"
 
--- Canonical form and hashing for the theme, shared with the client so both sides agree on
--- what a given theme hashes to.
-include "pointshop/shared/sh_theme_sync.lua"
-
 -- The player side of the shop, one file per job. These used to be sv_player_extension.lua.
 -- Order matters only for sv_equip before sv_lifecycle (PS._internal.ShopAllows); everything
 -- else they share is a Player method or a PS function, resolved when it is called.
@@ -39,12 +35,6 @@ include "pointshop/server/sv_customization.lua"     -- sanitizer, ownership, req
 include "pointshop/server/sv_appearance.lua"
 
 include "pointshop/server/sv_manifest.lua"
-
--- Owner-settable default UI palette.
---
--- Uses PS_IsItemDefaultOwner, from ps_item_defaults.lua, included above. The gate there still
--- tests that it exists, so a failed include refuses requests rather than erroring.
-include "pointshop/server/sv_theme.lua"
 
 -- Loadouts. Below sv_equip.lua, which is where PS_CanEquipItem lives, and below
 -- the PS.RateLimit assignment above that it guards itself with.

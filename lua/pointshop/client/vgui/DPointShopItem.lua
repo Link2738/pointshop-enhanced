@@ -5,7 +5,7 @@ local groupicon  = Material("icon16/group.png")
 
 local LABEL_H = 38
 
--- Aliases onto the shared palette (pointshop/cl_theme.lua), which is included before this
+-- Aliases onto the shared palette (Ledger's cl_theme.lua), which is loaded before this
 -- file. They are references, not copies, so the editor writing new channel values into a
 -- palette Color reaches these too and the card repaints without a reload.
 local COL_EQUIPPED   = PS.Theme.CardEquipped
